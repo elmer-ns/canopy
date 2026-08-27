@@ -1,0 +1,14 @@
+
+Interactions
+  Total           54_188_312
+  Annihilate      23_573_722
+  Commute            956_826
+  Copy             9_634_504
+  Erase            3_030_103
+  Graft            4_073_286
+  Extrinsic       12_919_871
+
+Memory
+  Heap            17_912_192 B
+  Allocated    1_220_699_376 B
+  Freed        1_220_699_376 B

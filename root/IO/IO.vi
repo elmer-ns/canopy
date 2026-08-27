@@ -1,0 +1,142 @@
+
+use #root::Ext;
+
+pub mod File;
+
+/// A special primitive type used to interact with the outside world.
+/// Values of this type cannot be explicitly constructed; instead,
+/// an IO handle is passed in to `main` at the start of the program.
+#[builtin = "IO"]
+pub type IO;
+
+pub mod IO {
+  const eof: Char = N32::maximum as Char;
+
+  /// Prints the given string to stdout with a trailing newline.
+  pub fn .println(&io: &IO, str: String) {
+    io.print(str);
+    io.print_char('\n');
+  }
+
+  /// Prints the given string to stdout without a trailing newline.
+  pub fn .print(&io: &IO, str: String) {
+    for char in str {
+      io.print_char(char);
+    }
+  }
+
+  /// Prints the given character to stdout.
+  pub fn .print_char(&io: &IO, char: Char) {
+    safe $ivy { ${io} = vi:ext#2[root:io:print_char](${char} ${~io}) }
+  }
+
+  pub fn .print_bytes(&io: &IO, bytes: List[N32]) {
+    for byte in bytes {
+      io.print_byte(byte);
+    }
+  }
+
+  pub fn .print_byte(&io: &IO, byte: N32) {
+    safe $ivy { ${io} = vi:ext#2[root:io:print_byte](${byte} ${~io}) }
+  }
+
+  /// Flushes any buffered output to stdout.
+  pub fn .flush(&io: &IO) {
+    safe $ivy { ${io} = vi:ext#1[root:io:flush](${~io}) }
+  }
+
+  /// Prints a supplied prompt and then waits for a line of input in response.
+  pub fn .prompt(&io: &IO, msg: String) -> Option[String] {
+    io.print(msg);
+    io.flush();
+    io.read_line()
+  }
+
+  /// Reads a line from stdin.
+  pub fn .read_line(&io: &IO) -> Option[String] {
+    if io._read_char() is char and char != eof {
+      Some(if char == '\n' {
+        ""
+      } else {
+        let chars = [char];
+        loop {
+          char = io._read_char();
+          if char != '\n' and char != eof {
+            chars ++= [char];
+            continue;
+          }
+        }
+        String(chars)
+      })
+    }
+  }
+
+  /// Reads all of the input from stdin as a string.
+  pub fn .full_input(&io: &IO) -> String {
+    let chars = [];
+    loop {
+      if io._read_char() is char and char != eof {
+        chars ++= [char];
+        continue;
+      } else {
+        String(chars)
+      }
+    }
+  }
+
+  /// Reads a UTF-8 code point from stdin, returning `None()` if nothing was
+  /// read. If an invalid UTF-8 char is encountered, `Some(U+FFFD)` is returned.
+  pub fn .read_char(&io: &IO) -> Option[Char] {
+    if io._read_char() is char and char != eof {
+      Some(char)
+    }
+  }
+
+  /// Reads a UTF-8 code point from stdin, returning `eof` if nothing was
+  /// read. If an invalid UTF-8 char is encountered, `U+FFFD` is returned.
+  fn ._read_char(&io: &IO) -> Char {
+    safe $ivy { ${io} = vi:ext#1[root:io:read_char](^ ${~io}) }
+  }
+
+  /// Reads a byte from stdin, returning `None()` if nothing was read.
+  pub fn .read_byte(&io: &IO) -> Option[Char] {
+    if io._read_byte() is byte and byte != eof {
+      Some(byte)
+    }
+  }
+
+  /// Reads a byte from stdin, returning `eof` if nothing was read.
+  fn ._read_byte(&io: &IO) -> Char {
+    safe $ivy { ${io} = vi:ext#1[root:io:read_byte](^ ${~io}) }
+  }
+
+  /// Waits for pending IO operations to complete and then returns `true`.
+  /// This is useful for creating infinite IO loops.
+  /// ```vi
+  /// while io.forever() {
+  ///   io.println("hi!");
+  /// }
+  /// ```
+  pub fn .forever(&io: &IO) -> Bool {
+    safe $ivy { ${io} = vi:ext#1[vi:io:ready](^ ${~io}) }
+  }
+
+  /// Returns the command-line arguments that Vine was executed with.
+  ///
+  /// Unlike many other programming languages, the first argument _is not_ a
+  /// path to the binary being executed; it is an argument like any other.
+  /// ```vi
+  /// // example.vi
+  /// pub fn main(&io: &IO) {
+  ///   let args = io.args();
+  ///   io.println("args: {args.show()}");
+  /// }
+  ///
+  /// // vine run example.vi -- some cli args
+  /// // args: ["some", "cli", "args"]
+  /// ```
+  pub fn .args(&io: &IO) -> List[String] {
+    let args: Ext[List[String]] = safe $ivy { ${io} = vi:ext#1[root:io:args](^ ${~io}) };
+    args as List[String]
+  }
+}

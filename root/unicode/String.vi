@@ -1,0 +1,196 @@
+
+use data::Iterator::{Iterator, Collect, Iterate};
+use ops::{Cast, Concat};
+
+/// A Unicode string, represented as a list of characters.
+/// ```vi
+/// let string = "12 + 34 = {12 + 34}";
+/// string // "12 + 34 = 46"
+/// ```
+#[impl(Default, Eq, Ord)]
+#[builtin = "String"]
+pub struct* String(pub List[Char]);
+
+pub mod String {
+  /// The length (number of characters) of the string.
+  pub fn .len(&String(chars)) -> N32 {
+    chars.len()
+  }
+
+  pub fn .split(self: String, sep: String) -> List[String] {
+    let list = [];
+    loop {
+      let (found, remaining) = self.split_once(sep);
+      list ++= [found];
+      if remaining is Some(remaining) {
+        self = remaining;
+        continue;
+      } else {
+        list
+      }
+    }
+  }
+
+  pub fn .split_trim(self: String, sep: String) -> List[String] {
+    let list = [];
+    let start = true;
+    let ~end = true;
+    loop {
+      let (found, remaining) = self.split_once(sep);
+      let empty = found.len() == 0;
+      start = empty and start;
+      if !start and !~end {
+        list ++= [found];
+      }
+      ~end ~= empty and ~end;
+      if remaining is Some(remaining) {
+        self = remaining;
+        continue;
+      } else {
+        list
+      }
+    }
+  }
+
+  pub fn .split_once(self: String, sep: String) -> (String, Option[String]) {
+    let prefix = "";
+    let suffix = self;
+    while suffix.len() >= sep.len() {
+      let candidate = "";
+      for &a in &sep {
+        let b = suffix!.pop_front().assume();
+        candidate!.push_back(b);
+        if a != b {
+          prefix!.push_back(candidate!.pop_front().assume());
+          suffix = candidate ++ suffix;
+          break;
+        }
+      } else {
+        return (prefix, Some(suffix));
+      }
+    }
+    (prefix ++ suffix, None())
+  }
+
+  pub fn .strip_prefix(self: String, &prefix: &String) -> Result[String, String] {
+    if self.len() < prefix.len() {
+      return Err(prefix);
+    }
+    let candidate = "";
+    for &a in &prefix {
+      let b = self!.pop_front().assume();
+      candidate!.push_back(b);
+      if a != b {
+        return Err(candidate ++ self);
+      }
+    }
+    Ok(self)
+  }
+
+  pub fn .trim_front(String(chars)) -> String {
+    chars.drop_while(fn* (&c: &Char) { c.is_whitespace() });
+    String(chars)
+  }
+
+  pub fn .trim_back(String(chars)) -> String {
+    chars.trim_back_where(fn* (&c: &Char) { c.is_whitespace() });
+    String(chars)
+  }
+
+  pub fn .trim(self: String) -> String {
+    self.trim_front().trim_back()
+  }
+
+  pub fn .starts_with(&self: &String, &prefix: &String) -> Bool {
+    if self.len() < prefix.len() {
+      return false;
+    }
+    for (&a, &b) in self.iter_ref().zip_shortest(prefix.iter_ref()) {
+      if a != b {
+        return false;
+      }
+    }
+    true
+  }
+
+  pub fn .ends_with(&self: &String, &suffix: &String) -> Bool {
+    if self.len() < suffix.len() {
+      return false;
+    }
+    let skip = self.len() - suffix.len();
+    for (&a, &b) in (self.iter_ref().skip(skip), &suffix) {
+      if a != b {
+        return false;
+      }
+    }
+    true
+  }
+
+  pub fn .split_at(String(chars), i: N32) -> (String, String) {
+    let (prefix, suffix) = chars.split_at(i);
+    (String(prefix), String(suffix))
+  }
+
+  pub impl : Concat[String, String, String] {
+    fn concat(String(a), String(b)) -> String {
+      String(a ++ b)
+    }
+  }
+
+  pub fn .repeat(self: String, count: N32) -> String {
+    let out = "";
+    for _ in 0..count {
+      out ++= self;
+    }
+    out
+  }
+
+  pub impl from_chars: Cast[List[Char], String] {
+    fn cast(chars: List[Char]) -> String {
+      String(chars)
+    }
+  }
+
+  pub impl to_chars: Cast[String, List[Char]] {
+    fn cast(String(chars)) -> List[Char] {
+      chars
+    }
+  }
+
+  pub impl iter_ref: Iterate[&String, List::IterRef[Char], &Char] {
+    fn iter(&String(chars)) -> List::IterRef[Char] {
+      chars.iter_ref()
+    }
+  }
+
+  pub impl iter: Iterate[String, List::Iter[Char], Char] {
+    fn iter(String(chars)) -> List::Iter[Char] {
+      chars.iter()
+    }
+  }
+
+  /// Collect an iterator of `Char` into a `String`.
+  /// ```vi
+  /// (48..91).map(fn* (n: N32) { n as Char }).collect[String, _, _]()
+  /// // "0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  /// ```
+  pub impl : Collect[String, Char] {
+    fn collect[I; Iterator[I, Char]](iter: I) -> String {
+      String(iter.collect[List[Char]]())
+    }
+  }
+
+  pub impl : Show[String] {
+    fn show(&self: &String) -> Show {
+      let escaped = "";
+      for char in self {
+        escaped ++= when {
+          char == '"' { "\\\"" }
+          char == '{' { "\\\{" }
+          _ { char.escape() }
+        };
+      }
+      Show::Literal("\"{escaped}\"")
+    }
+  }
+}

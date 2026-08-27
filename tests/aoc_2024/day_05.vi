@@ -1,0 +1,93 @@
+
+use #root::{data::Array, ops::elementwise as _, util::move};
+
+pub fn main(&io: &IO) {
+  let masks = Array::new(100, ((0, 0), (0, 0)));
+
+  while io.read_line() is Some(line) and line.len() != 0 {
+    let (left, right) = line.split_once("|");
+    let a = N32::parse(left).assume();
+    let b = N32::parse(right.assume()).assume();
+    set_bit(masks.at(b).assume(), a, true);
+  }
+
+  let part1 = 0;
+  let part2 = 0;
+  while io.read_line() is Some(line) {
+    let nums = line.split(",").map(fn* (x) { N32::parse(x).assume() });
+    let good = true;
+    let middle = nums.get(nums.len() / 2).assume();
+    let mask = ((0, 0), (0, 0));
+    for &num in nums.iter_ref() {
+      good &= !get_bit(mask, num);
+      mask |= masks.get(num).assume();
+    }
+    if good {
+      part1 += middle;
+    } else {
+      let nums_mask = ((0, 0), (0, 0));
+      for &num in nums.iter_ref() {
+        set_bit(&nums_mask, num, true);
+      }
+      let out = [];
+      let pending = [];
+      for num in nums.iter() {
+        let mask = masks.get(num).assume() & nums_mask;
+        if is_empty(mask) {
+          process(num, &(out, pending, nums_mask));
+        } else {
+          pending ++= [(num, mask)];
+        }
+      }
+      part2 += out.get(out.len() / 2).assume();
+
+      fn process(num: N32, &(out: List[N32], pending: List[(N32, Mask)], nums_mask: Mask)) {
+        out ++= [num];
+        set_bit(&nums_mask, num, false);
+        let ~future;
+        let &future_state = safe move(&~future);
+        let iter_ref = pending.iter();
+        pending = [];
+        for (n, mask) in iter_ref {
+          set_bit(&mask, num, false);
+          if is_empty(mask) {
+            process(n, &future_state);
+          } else {
+            pending ++= [(n, mask)];
+          }
+        }
+        // the future is now
+        ~future = &(out, pending, nums_mask);
+      }
+    }
+  }
+
+  io.println("Part 1: {part1}");
+  io.println("Part 2: {part2}");
+}
+
+type Mask = ((N32, N32), (N32, N32));
+
+fn get_bit(mask: Mask, n: N32) -> Bool {
+  let (a, b) = mask;
+  let half = if n & 64 == 0 { a } else { b };
+  let (a, b) = half;
+  let word = if n & 32 == 0 { a } else { b };
+  word & (1 << n) != 0
+}
+
+fn set_bit(&mask: &Mask, n: N32, bit: Bool) {
+  let &(a, b) = &mask;
+  let half = if n & 64 == 0 { &a } else { &b };
+  let &(a, b) = half;
+  let &word = if n & 32 == 0 { &a } else { &b };
+  if bit {
+    word |= (1 << n);
+  } else {
+    word &= !(1 << n);
+  }
+}
+
+fn is_empty(((a, b), (c, d)): Mask) -> Bool {
+  (a | b | c | d) == 0
+}

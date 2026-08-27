@@ -1,0 +1,163 @@
+
+use ops::Cast;
+
+#[builtin = "Tuple"]
+pub trait[] Tuple[Tuple, Init, Rest] {
+  fn deconstruct(tuple: Tuple) -> (Init, Rest);
+  fn reconstruct(init: Init, rest: Rest) -> Tuple;
+}
+
+pub mod Tuple {
+  pub use Composite::{cast_deconstruct, cast_reconstruct};
+}
+
+#[builtin = "Object"]
+pub trait[] Object[Object, Key, Init, Rest] {
+  const key: String;
+  fn deconstruct(object: Object) -> (Init, Rest);
+  fn reconstruct(init: Init, rest: Rest) -> Object;
+}
+
+pub mod Object {
+  pub use Composite::{cast_deconstruct, cast_reconstruct};
+}
+
+pub trait[] Singleton[Singleton, Key, Value] {
+  fn deconstruct(composite: Singleton) -> Value;
+  fn reconstruct(value: Value) -> Singleton;
+}
+
+pub mod Singleton {
+  pub impl tuple[A]: Singleton[(A,), (), A] {
+    fn deconstruct((a,): (A,)) -> A {
+      a
+    }
+
+    fn reconstruct(a: A) -> (A,) {
+      (a,)
+    }
+  }
+
+  pub impl object[O, K, I; Object[O, K, I, {}]]: Singleton[O, K, I] {
+    fn deconstruct(object: O) -> I {
+      Object::deconstruct(object).0
+    }
+
+    fn reconstruct(init: I) -> O {
+      Object::reconstruct(init, {})
+    }
+  }
+
+  pub impl cast_deconstruct[S, K, V; Singleton[S, K, V]]: Cast[S, V] {
+    fn cast(singleton: S) -> V {
+      Singleton::deconstruct(singleton)
+    }
+  }
+
+  pub impl cast_reconstruct[S, K, V; Singleton[S, K, V]]: Cast[V, S] {
+    fn cast(value: V) -> S {
+      Singleton::reconstruct[S, K, V](value)
+    }
+  }
+}
+
+pub trait[] Composite[Composite, Key, Init, Rest] {
+  fn deconstruct(composite: Composite) -> (Init, Rest);
+  fn reconstruct(init: Init, rest: Rest) -> Composite;
+}
+
+pub mod Composite {
+  pub impl tuple[C, I, R; Tuple[C, I, R]]: Composite[C, (), I, R] {
+    fn deconstruct(composite: C) -> (I, R) {
+      Tuple::deconstruct(composite)
+    }
+
+    fn reconstruct(init: I, rest: R) -> C {
+      Tuple::reconstruct(init, rest)
+    }
+  }
+
+  pub impl object[C, K, I, R; Object[C, K, I, R]]: Composite[C, K, I, R] {
+    fn deconstruct(composite: C) -> (I, R) {
+      Object::deconstruct(composite)
+    }
+
+    fn reconstruct(init: I, rest: R) -> C {
+      Object::reconstruct(init, rest)
+    }
+  }
+
+  pub impl cast_deconstruct[C, K, I, R; Composite[C, K, I, R]]: Cast[C, (I, R)] {
+    fn cast(composite: C) -> (I, R) {
+      Composite::deconstruct(composite)
+    }
+  }
+
+  pub impl cast_reconstruct[C, K, I, R; Composite[C, K, I, R]]: Cast[(I, R), C] {
+    fn cast((init: I, rest: R)) -> C {
+      Composite::reconstruct(init, rest)
+    }
+  }
+}
+
+pub trait[] NonNil[C] {}
+pub impl NonNil[C, K, I, R; Composite[C, K, I, R]]: NonNil[C] {}
+
+#[builtin = "Struct"]
+pub trait[Struct] Struct[Content] {
+  const name: String;
+  fn deconstruct(struct_: Struct) -> Content;
+  fn reconstruct(content: Content) -> Struct;
+}
+
+pub mod Struct {
+  pub impl cast_deconstruct[S, C; Struct[S, C]]: Cast[S, C] {
+    fn cast(struct_: S) -> C {
+      Struct::deconstruct(struct_)
+    }
+  }
+
+  pub impl cast_reconstruct[S, C; Struct[S, C]]: Cast[C, S] {
+    fn cast(content: C) -> S {
+      Struct::reconstruct[S, C](content)
+    }
+  }
+}
+
+#[builtin = "Enum"]
+pub trait[Enum] Enum[Variants] {
+  const name: String;
+  const variant_names: List[String];
+  fn deconstruct(enum_: Enum) -> Variants;
+  fn reconstruct(variant: Variants) -> Enum;
+}
+
+pub mod Enum {
+  pub impl cast_deconstruct[E, V; Enum[E, V]]: Cast[E, V] {
+    fn cast(enum_: E) -> V {
+      Enum::deconstruct(enum_)
+    }
+  }
+
+  pub impl cast_reconstruct[E, V; Enum[E, V]]: Cast[V, E] {
+    fn cast(variant: V) -> E {
+      Enum::reconstruct[E, V](variant)
+    }
+  }
+}
+
+#[builtin = "Variant"]
+pub enum Variant[I, R] {
+  Init(I),
+  Rest(R),
+}
+
+#[builtin = "IfConst"]
+pub unsafe trait[] IfConst[I, T, F] {
+  const condition: Bool;
+}
+
+#[builtin = "Opaque"]
+pub trait[Opaque] Opaque {
+  const name: String;
+}

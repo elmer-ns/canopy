@@ -1,0 +1,65 @@
+
+use #root::{data::Map, rng::Pcg32};
+
+#[configurable]
+const iterations: N32 = 4600;
+
+#[configurable]
+const seed: String = "dubiously charged umbrella";
+
+pub fn main(&io: &IO) {
+  let map = Map::empty[N32];
+
+  let rng = Pcg32::seeded(seed);
+  for _ in 0..iterations {
+    let num = rng.gen_n32();
+    map.insert(num, num * num);
+  }
+
+  let fn integrity_check(expected_length: N32) {
+    let last = 0;
+    let count = 0;
+    for &(k, _) in map.iter_ref() {
+      count += 1;
+      if last > k {
+        io.println("out of order");
+      }
+    }
+    if !(count == map.len() == expected_length) {
+      io.println("bad length");
+    }
+    if !map.balanced() {
+      io.println("imbalanced");
+    }
+  }
+
+  integrity_check(iterations);
+
+  let rng = Pcg32::seeded(seed);
+  for _ in 0..iterations {
+    let num = rng.gen_n32();
+    if map.get(&num) is Some(n) impl n != num * num {
+      io.println("missing {num}");
+    }
+  }
+
+  let rng = Pcg32::seeded(seed);
+  let n = iterations;
+  while n > 0 {
+    n -= 1;
+    let num = rng.gen_n32();
+    if map.remove(&num) is Some(n) impl n != num * num {
+      io.println("missing {num}");
+    }
+    if n % 100 == 0 {
+      integrity_check(n);
+    }
+  }
+
+  io.println("done");
+}
+
+pub fn rand(&seed: &N32) -> N32 {
+  seed = seed * 49081047 + 93120830;
+  seed
+}

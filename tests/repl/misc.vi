@@ -1,0 +1,119 @@
+use #root::{data::Array, ops::Concat};
+fn _foo() {}
+1.as[String]
+1.0.as[String]
+((1,2),(3,4)).0
+((1,2),(3,4)).0.0
+((1,2),(3,4)).0.0.as[String]
+((1,2),(3,4)).1.1.as[String]
+"abc" ++ 123
+[true, false].show().as[String]
+[1,2,3,4].split_at(2)
+[1,2,3,4].split_at(0)
+[1,2,3,4].split_at(6)
+[1,2,3,4].reversed()
+[1,2,3,4].filter(fn* (&x: &N32) { x % 2 == 0 })
+["aaa", "bbb", "ccc"].filter(fn* (&x: &String) { x.len() > 2 })
+List::empty[Bool].filter(fn* (&x) { x })
+let l = [+1,+2,-13,+4];
+l.find(fn* (&x: &I32) { x == +7 })
+*l.find(fn* (&x: &I32) { x < +0 }).assume() -= +5;
+l.contains(&+1)
+l.contains(&+4)
+l.contains(&+7)
+let l = [Some(10), None(), Some(3), None(), Some(5)];
+l.sort();
+l
+/clear l
+let a = Array::from_fn(5, do { let x = 0; (fn* () { let n = x; x += 1; n }) });
+a.for_each(fn* (v: N32) { io.println("{v}")})
+0 - a.fold_front(0, fn* (a: N32, b: N32) { a - b })
+0 - a.fold_back(5, fn* (a: N32, b: N32) { a - b })
+a.reduce_unordered(fn* (a: N32, b: N32) { a + b })
+Array::empty[N32].reduce_unordered(fn* (a: N32, b: N32) { a + b })
+a.get(3)
+a.at(5)
+/clear a
+[1,2,3,4,5,6,7,8,9].as[Array].reversed().as[List]
+[1,2,3,4,5,6,7,8,9].as[Array].map_unordered(fn* (val: N32) { val * 2 })
+["abcde", "qwerty"].as[Array].unzip_with(fn* (s: String) { s.split_at(3) })
+["ab", "x"].as[Array].zip_with(["cd", "yz"].as[Array], Concat::concat)
+[1,2,3] as Array == [1,2,3] as Array
+[] as Array[N32] == [] as Array[N32]
+[] as Array[N32] == [1] as Array
+[1,2,3] as Array == [] as Array[N32]
+[1,2,3] as Array == [3,2,1] as Array
+List::new(10, "")
+2 ** 10
+4 + 4 ** 3 ** 2 / 2
+12.34 ** -5
+12.34 ** +0
+12.34 ** +3
+1024.log(2)
+1000.log(2)
+1025.log(2)
+10.max(100)
+10.min(100)
+10.diff(100)
+123.gcd(456)
+99.sqrt()
+100.sqrt()
+101.sqrt()
+(N64::parse("1234567890123456789000").assume() + N64::parse("46").assume()) as String
+N64::parse("")
+N64::parse("one")
+N64::parse("1.0")
+(3[N64] ** 33) as String
+(3[N64] ** 33).log_n32(3)
+((3[N64] ** 33) - 1[N64]).log_n32(3)
+((3[N64] ** 33) + 1[N64]).log_n32(3)
+"1,2,3,4".split(",")
+"      1 2  3 4   ".split_trim(" ")
+"1,2, 3,4, 5,6".split_once(", ")
+123.show(2)
+123.to_binary()
+123.to_hex()
+let x = [[1]];
+(*x.at(0).assume()).get(0)
+x.at(0).assume().*.at(0).assume().* = 2
+~x.at(0).assume().*.at(0).assume().*.~
+x.at(3)
+/clear x
+let _: { a: N32, b: N32 } = { a: 1 }
+do { let x; x = (x, x); }
+let (a: N32, b: N32);
+let x: (~N32, ~N32) = ~(a, b);
+let y: { a: ~N32, b: ~N32 } = ~{ a, b };
+~x = (1, 2);
+~y = { a: 4, b: 6 }
+/clear a b x y
+let x; x.a; x.a
+Ok(true).try
+fn foo() -> N32 { Ok(123).try }
+fn foo() -> Result[N32, String] { Ok(123).try }
+fn foo() -> Result[N32, String] { Err(123).try }
+let x = (1, 2.0, ([Some(Ok(true)), Some(Err("hi")), None()], [1, 2, 3] as Array), ((), ((),), ((), ())));
+x.fork()
+x.drop()
+/clear x
+(-8765.123e-8).abs()
+8765.123e-8.abs()
+F32::inf.abs()
+F32::neg_inf.abs()
+F32::nan.abs()
+do { match Some(1) { Some(_) {} } }
+let x = 1
+let x = x + 1
+/clear x
+match (Some(1), 2) { (None(), _) { None() } x { Some(x) } }
+1+2
+for i in 0..10 { if i % 2 == 1 { continue } io.println("{i}") }
+#root::IO::println(&io, "hi")
+Some(123) is None
+do { let list = [1, 3]; list.insert(1, 2); list.insert(100, 4); list }
+[1, 8, 2, 4, 6] as #root::data::Heap as List
+let x = []
+x.push_back("hello");
+/clear x
+for i in 1..10 { if i % 2 == 1 { break i; } }
+for i in 1..10 { if i % 2 == 2 { break i; } }

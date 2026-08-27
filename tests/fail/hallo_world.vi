@@ -1,0 +1,10 @@
+
+use #root::IO::{
+  println,
+  println,
+  print_ln,
+};
+
+pub fn main(#root::IO) {
+  io.println(hallo, world)
+}

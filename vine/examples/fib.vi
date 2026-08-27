@@ -1,0 +1,12 @@
+
+#[configurable]
+const end: N32 = 32;
+
+pub fn main(&io: &IO) {
+  let a = 0;
+  let b = 1;
+  for n in 0..=end {
+    io.println("fib({n}) = {a}");
+    (a, b) = (b, a + b);
+  }
+}

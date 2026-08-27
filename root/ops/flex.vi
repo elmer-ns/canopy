@@ -1,0 +1,142 @@
+
+use derive::{Composite, Enum, IfConst, Struct, Variant};
+use util::{duplicate, erase, transmute};
+
+#[builtin = "Fork"]
+pub trait[T] Fork {
+  fn .fork(&self: &T) -> T;
+}
+
+#[builtin = "Drop"]
+pub trait[T] Drop {
+  fn .drop(self: T);
+}
+
+pub mod Fork {
+  pub impl ref[T]: Fork[&T] {
+    fn fork(&&value: &&T) -> &T {
+      &value
+    }
+  }
+
+  #[safe become(duplicate)]
+  pub impl tuple_nil: Fork[()] {
+    fn fork(&()) -> () {}
+  }
+
+  #[safe become(duplicate)]
+  pub impl object_nil: Fork[{}] {
+    fn fork(&{}) -> {} {
+      {}
+    }
+  }
+
+  #[safe become(duplicate)]
+  pub impl composite[C, K, I, R; Composite[C, K, I, R], Fork[I], Fork[R]]: Fork[C] {
+    fn fork(&composite: &C) -> C {
+      let &(init, rest) = &composite as &(I, R);
+      (init, rest) as C
+    }
+  }
+
+  #[basic]
+  #[safe become(duplicate)]
+  pub impl struct_[S, C; Struct[S, C], Fork[C]]: Fork[S] {
+    fn fork(&struct_: &S) -> S {
+      let &content = &struct_ as &C;
+      content as S
+    }
+  }
+
+  #[basic]
+  #[safe become(duplicate)]
+  pub impl enum_[E, V; Enum[E, V], Fork[V]]: Fork[E] {
+    fn fork(&enum_: &E) -> E {
+      let &variant = &enum_ as &V;
+      variant as E
+    }
+  }
+
+  pub impl never: Fork[!] = safe duplicate;
+
+  #[safe become(duplicate)]
+  pub impl variant[I+, R+]: Fork[Variant[I, R]] {
+    fn fork(&self: &Variant[I, R]) -> Variant[I, R] {
+      match &self {
+        &Variant::Init(init) { Variant::Init(init) }
+        &Variant::Rest(rest) { Variant::Rest(rest) }
+      }
+    }
+  }
+
+  pub impl if_const[I, T, F; IfConst[I, T, F], Fork[T], Fork[F]]: Fork[I] {
+    fn fork(&self: &I) -> I {
+      if IfConst::condition {
+        safe transmute[T, I](*transmute[&I, &T](&self))
+      } else {
+        safe transmute[F, I](*transmute[&I, &F](&self))
+      }
+    }
+  }
+}
+
+pub mod Drop {
+  pub impl ref[T]: Drop[&T] {
+    fn drop(&_: &T) {}
+  }
+
+  #[safe become(erase)]
+  pub impl tuple_nil: Drop[()] {
+    fn drop(()) {}
+  }
+
+  #[safe become(erase)]
+  pub impl object_nil: Drop[{}] {
+    fn drop({}) {}
+  }
+
+  #[safe become(erase)]
+  pub impl composite[C, K, I, R; Composite[C, K, I, R], Drop[I], Drop[R]]: Drop[C] {
+    fn drop(composite: C) {
+      (_, _) = composite as (I, R);
+    }
+  }
+
+  #[basic]
+  #[safe become(erase)]
+  pub impl struct_[S, C; Struct[S, C], Drop[C]]: Drop[S] {
+    fn drop(struct_: S) {
+      _ = struct_ as C;
+    }
+  }
+
+  #[basic]
+  #[safe become(erase)]
+  pub impl enum_[E, V; Enum[E, V], Drop[V]]: Drop[E] {
+    fn drop(enum_: E) {
+      _ = enum_ as V;
+    }
+  }
+
+  pub impl never: Drop[!] = safe erase;
+
+  #[safe become(erase)]
+  pub impl variant[I?, R?]: Drop[Variant[I, R]] {
+    fn drop(self: Variant[I, R]) {
+      match self {
+        Variant::Init(_) {}
+        Variant::Rest(_) {}
+      }
+    }
+  }
+
+  pub impl if_const[I, T, F; IfConst[I, T, F], Drop[T], Drop[F]]: Drop[I] {
+    fn drop(self: I) {
+      if IfConst::condition {
+        safe transmute[I, T](self);
+      } else {
+        safe transmute[I, F](self);
+      }
+    }
+  }
+}

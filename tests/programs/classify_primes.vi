@@ -1,0 +1,20 @@
+
+// @run -d
+
+#[configurable]
+const max: N32 = 1000;
+
+pub fn main(&io: &IO) {
+  for n in 2..max {
+    let d = 2;
+    let class = while d * d <= n {
+      if n % d == 0 {
+        break "composite";
+      }
+      d += 1;
+    } else {
+      "prime"
+    };
+    io.println("{n}: {class}");
+  }
+}

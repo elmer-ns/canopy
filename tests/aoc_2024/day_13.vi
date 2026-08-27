@@ -1,0 +1,48 @@
+
+pub fn main(&io: &IO) {
+  let input = io.full_input();
+
+  let machines = input.split("\n\n");
+
+  let offset = 10[N64] ** 13;
+
+  let part1 = 0;
+  let part2 = 0[N64];
+  for machine in machines.iter() {
+    let (_, r) = machine.split_once("+");
+    let (ax, r) = r.assume().split_once(", Y+");
+    let (ay, r) = r.assume().split_once("\nButton B: X+");
+    let (bx, r) = r.assume().split_once(", Y+");
+    let (by, r) = r.assume().split_once("\nPrize: X=");
+    let (px, r) = r.assume().split_once(", Y=");
+    let (py, _) = r.assume().split_once("\n");
+    let ax = N32::parse(ax).assume();
+    let ay = N32::parse(ay).assume();
+    let bx = N32::parse(bx).assume();
+    let by = N32::parse(by).assume();
+    let px = N32::parse(px).assume();
+    let py = N32::parse(py).assume();
+
+    let det = N32::diff(ax * by, ay * bx);
+    let a = N32::diff(by * px, bx * py) / det;
+    let b = N32::diff(ax * py, ay * px) / det;
+    let x = ax * a + bx * b;
+    let y = ay * a + by * b;
+    if x == px and y == py {
+      part1 += a * 3 + b;
+    }
+
+    let px = offset + px as N64;
+    let py = offset + py as N64;
+    let (a, _) = N64::diff(by as N64 * px, bx as N64 * py).div_rem_n32(det);
+    let (b, _) = N64::diff(ax as N64 * py, ay as N64 * px).div_rem_n32(det);
+    let x = a * ax as N64 + b * bx as N64;
+    let y = a * ay as N64 + b * by as N64;
+    if x == px and y == py {
+      part2 += a * 3[N64] + b;
+    }
+  }
+
+  io.println("Part 1: {part1}");
+  io.println("Part 2: {part2}");
+}

@@ -1,0 +1,40 @@
+
+#[configurable]
+const end: N32 = 46;
+
+pub fn main(&io: &IO) {
+  for n in 0..=end {
+    let primeness = primeness(n);
+
+    io.println("{n}: {
+      match primeness {
+        Ok(primeness) {
+          if primeness {
+            "prime"
+          } else {
+            "composite"
+          }
+        }
+        Err(msg) { msg }
+      }
+    }");
+  }
+}
+
+pub fn primeness(n: N32) -> Result[Bool, String] {
+  if n <= 0 {
+    return Err("primes have to be positive!");
+  }
+  if n == 1 {
+    return Err("depends who's asking");
+  }
+  let d = 2;
+  while d * d <= n {
+    if n % d == 0 {
+      break Ok(false);
+    }
+    d += 1;
+  } else {
+    Ok(true)
+  }
+}

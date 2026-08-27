@@ -1,0 +1,26 @@
+
+const end: N32 = 100;
+
+pub fn main(&io: &IO) {
+  for n in 1..=end {
+    io.println(message(n));
+  }
+}
+
+fn message(n: N32) -> String {
+  let r3 = n % 3;
+  let r5 = n % 5;
+  if r3 != 0 {
+    if r5 != 0 {
+      n as String
+    } else {
+      "Buzz"
+    }
+  } else {
+    if r5 != 0 {
+      "Fizz"
+    } else {
+      "FizzBuzz"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+
+// @run -d
+
+use #root::data::Map;
+
+#[impl(Show)]
+struct? Pair[A, B](A, B);
+
+pub fn main(&io: &IO) {
+  let the_greatest = {
+    a: {
+      a: {
+        a: 1,
+        b: Map::empty[List[N32], List[N32]],
+        c: [
+          (3, [(2, Map::empty[N32, String])] as Map),
+          (4, [(5, [(6, "a"), (7, "b")] as Map), (8, [(9, "c")] as Map), (10, Map::empty)] as Map),
+        ] as Map,
+      },
+      b: 2.0,
+      c: Some("Woah", "Woah"!),
+    },
+    b: Some([
+      { a: 1, b: 2, c: 3 },
+      { a: 100, b: 200, c: 300 },
+      { a: 0, b: 0, c: 0 },
+      { a: 46, b: 46, c: 46 },
+    ]),
+    c: {
+      a: [
+        [],
+        [[[[]]]],
+        [[[], []]],
+        [[[[[]]]], [[[[[]]]], [[[], []]], [[[[]]]]], [[[[]]]], [[[], []]]],
+        [[[[]]]],
+        [[[[[]]]], [[[], []]], [[[[]]]]],
+        [[], [[[[], [[[[((), ((),), ((), ()), ((), (), ()))]]]]]], [], [], [[]]]],
+      ],
+      b: Pair(List::new(9, "Woah"), List::new(9, "Woah"!)),
+      c: [Some(Ok(true)), Some(Err(false)), None()],
+    },
+  };
+  io.println("{the_greatest.show()}");
+}

@@ -1,0 +1,10 @@
+
+// @run -d
+
+pub fn main(&io: &IO) {
+  io.println("{[1, 2, 3, 4].show()}");
+  io.println("{["abc", "def", "ghi"].show()}");
+  io.println("{['x', 'y', 'z'].show()}");
+  io.println("{[true, false].show()}");
+  io.println("{[(1, 'a'), (2, 'b')].show()}");
+}

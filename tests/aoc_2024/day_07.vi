@@ -1,0 +1,41 @@
+
+pub fn main(&io: &IO) {
+  let part1 = 0[N64];
+  let part2 = 0[N64];
+  while io.read_line() is Some(line) {
+    let (goal, rest) = line.split_once(": ");
+    let goal = N64::parse(goal).assume();
+    let nums = rest.assume().split(" ");
+    let results = [N32::parse(nums.pop_front().assume()).assume() as N64];
+    let results2 = [];
+    for num in nums.iter() {
+      let pow = 10 ** num.len();
+      let num = N32::parse(num).assume() as N64;
+      let add = results.map(fn* (x: N64) { x + num });
+      let mul = results.map(fn* (x: N64) { x * num });
+      let add2 = results2.map(fn* (x: N64) { x + num });
+      let mul2 = results2.map(fn* (x: N64) { x * num });
+      let concat = (results ++ results2).map(fn* (x: N64) { x * pow as N64 + num });
+      results = add ++ mul;
+      results2 = add2 ++ mul2 ++ concat;
+    }
+    do {
+      for num in results.iter() {
+        if num == goal {
+          part1 += goal;
+          part2 += goal;
+          break.do;
+        }
+      }
+      for num in results2.iter() {
+        if num == goal {
+          part2 += goal;
+          break.do;
+        }
+      }
+    }
+  }
+
+  io.println("Part 1: {part1}");
+  io.println("Part 2: {part2}");
+}

@@ -1,0 +1,19 @@
+
+Interactions
+  Total              188_476
+  Annihilate          97_083
+  Commute                432
+  Copy                23_617
+  Erase               10_948
+  Graft               17_947
+  Extrinsic           38_449
+
+Parallelism
+  Depth               53_800
+  Breadth                  3
+  Speedup                 54 cB
+
+Memory
+  Heap                67_456 B
+  Allocated        4_178_416 B
+  Freed            4_178_416 B
