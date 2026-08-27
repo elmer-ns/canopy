@@ -1,0 +1,6 @@
+
+#[self_dual]
+pub unsafe enum Nullable[T] {
+  data(T),
+  null(),
+}

@@ -1,0 +1,93 @@
+
+use #root::{data::Array, ops::elementwise as _};
+
+const cutoff: N32 = 50;
+
+pub fn main(&io: &IO) {
+  let grid = [];
+
+  let start = (0, 0);
+  let end = (0, 0);
+
+  while io.read_line() is Some(line) {
+    let row = [];
+    for char in line.iter() {
+      when {
+        char == 'S' { start = (row.len(), grid.len()) }
+        char == 'E' { end = (row.len(), grid.len()) }
+      }
+      row.push_back(char != '#');
+    }
+    grid.push_back(row as Array);
+  }
+
+  let grid = grid as Array;
+
+  // io.println(
+  //   grid.to_list().map(
+  //     fn(x: Array[Bool]) x.fold_front(
+
+  //         "",
+  //         fn(a: String, x) a ++ if x {
+  //           "."
+  //         } else {
+  //           "#"
+  //         },
+
+  //     )
+  //   ).join("\n")
+  // )
+
+  let path = [start];
+  let cur = start;
+  let prev = (N32::maximum, N32::maximum);
+
+  while !eq(cur, end) {
+    let next = (0, 0);
+    let fn check(pos: (N32, N32)) {
+      if !eq(prev, pos) and (*grid.at(pos.1).assume()).get(pos.0).assume() {
+        next = pos;
+      }
+    }
+    check(cur + (1, 0));
+    check(cur - (1, 0));
+    check(cur + (0, 1));
+    check(cur - (0, 1));
+    path.push_back(next);
+    prev = cur;
+    cur = next;
+  }
+
+  let part1 = 0;
+  let part2 = 0;
+
+  let i = 0;
+  while path.pop_front() is Some(p) {
+    let j = i + 1;
+    for q in path.iter() {
+      let dist = dist(p, q);
+      let saved = j - i - dist;
+      if saved >= cutoff {
+        if dist == 2 {
+          part1 += 1;
+        }
+        if dist <= 20 {
+          part2 += 1;
+        }
+      }
+      j += 1;
+    }
+    i += 1;
+  }
+
+  io.println("Part 1: {part1}");
+  io.println("Part 2: {part2}");
+}
+
+fn eq((ax, ay): (N32, N32), (bx, by): (N32, N32)) -> Bool {
+  ax == bx and ay == by
+}
+
+fn dist((ax, ay): (N32, N32), (bx, by): (N32, N32)) -> N32 {
+  N32::diff(ax, bx) + N32::diff(ay, by)
+}

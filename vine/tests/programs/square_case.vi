@@ -1,0 +1,17 @@
+
+// @run -d
+
+pub fn main(&io: &IO) {
+  let x = 2;
+  while x < 1000 {
+    squares(&io, x);
+    x *= x;
+  }
+}
+
+fn squares(&io: &IO, len: N32) {
+  for _ in 0..len {
+    io.print_char('□');
+  }
+  io.print_char('\n');
+}

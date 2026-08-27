@@ -1,0 +1,15 @@
+
+// @run -d
+
+pub fn main(&io: &IO) {
+  io.println(verbose_add(Some(1), Some(2)));
+  io.println(verbose_add(None(), Some(2)));
+  io.println(verbose_add(Some(1), None()));
+  io.println(verbose_add(None(), None()));
+}
+
+fn verbose_add(a: Option[N32], b: Option[N32]) -> String {
+  assert a is Some(a) else { "a was none" }
+  assert b is Some(b) else { "b was none" }
+  "{a} + {b} = {(a + b)}"
+}

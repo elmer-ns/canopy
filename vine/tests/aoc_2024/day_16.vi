@@ -1,0 +1,105 @@
+
+use #root::{data::{Array, Map}, ops::elementwise as _, util::eraser};
+
+pub fn main(&io: &IO) {
+  let grid = [];
+  let start = (0, 0);
+  let end = (0, 0);
+  while io.read_line() is Some(line) {
+    let row = [];
+    for char in line.iter() {
+      when {
+        char == 'S' { start = (row.len(), grid.len()); }
+        char == 'E' { end = (row.len(), grid.len()); }
+      }
+      row.push_back((
+        char != '#',
+        [
+          (N32::maximum, safe eraser),
+          (N32::maximum, safe eraser),
+          (N32::maximum, safe eraser),
+          (N32::maximum, safe eraser),
+        ],
+        false,
+      ));
+    }
+    grid.push_back(row as Array);
+  }
+  let grid = grid as Array;
+
+  let pq = Map::empty[N32];
+  pq.insert(0, [(start, 0)]);
+
+  let fn try_insert(dist: N32, pos: (N32, N32), dir) {
+    let (x, y) = pos;
+    let &(passable, dirs, _) = (*grid.at(y).assume()).at(x).assume();
+    if passable {
+      let &(min_dist, used) = dirs.at(dir).assume();
+      if dist < min_dist {
+        ~used = false;
+        min_dist = dist;
+        (*pq.at_or_insert(dist, [])).push_back((pos, dir))
+      }
+      if dist == min_dist {
+        ~used
+      } else {
+        false
+      }
+    } else {
+      false
+    }
+  }
+
+  let part1 = 0;
+  let part2 = 0;
+  let done = false;
+  while !done and pq.remove_min() is Some(dist, heads) {
+    for (pos, dir) in heads.iter() {
+      let (px, py) = pos;
+      let &(_, dirs, counted) = (*grid.at(py).assume()).at(px).assume();
+      let &(min_dist, ~used) = dirs.at(dir).assume();
+      if dist <= min_dist {
+        min_dist = dist;
+        let (ex, ey) = end;
+        if px == ex and py == ey {
+          used = true;
+          done = true;
+          part1 = dist;
+        }
+        if !done {
+          let dir_l = (dir + 3) % 4;
+          let dir_r = (dir + 1) % 4;
+          used |= try_insert(dist + 1, pos + delta(dir), dir);
+          used |= try_insert(dist + 1000, pos, dir_l);
+          used |= try_insert(dist + 1000, pos, dir_r);
+        }
+        if used and !counted {
+          part2 += 1;
+          counted = true;
+        }
+      }
+    }
+  }
+
+  for row in grid.as[List].iter() {
+    for (_, dirs, _) in row.as[List].iter() {
+      for x in dirs.iter() {
+        let (_, ~used) = x;
+        used = false;
+      }
+    }
+  }
+
+  io.println("Part 1: {part1}");
+
+  io.println("Part 2: {part2}");
+}
+
+fn delta(dir: N32) -> (N32, N32) {
+  let x = if dir & 2 == 0 { 1 } else { -1 as N32 };
+  if dir & 1 == 0 {
+    (x, 0)
+  } else {
+    (0, x)
+  }
+}

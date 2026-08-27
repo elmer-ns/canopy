@@ -1,0 +1,181 @@
+
+// @build --debug
+
+use #root::data::{Iterator, Map, Set};
+
+pub fn main(_: &IO) {
+  debug::log("--- concat, empty, one, from_next ---");
+  let list = [1, 2, 3];
+  let iter = Iterator::one(0)
+    ++ Iterator::empty
+    ++ Iterator::from_next(fn* () { list.pop_front() })
+  ;
+  for x in iter {
+    debug::log("{x}");
+  }
+
+  debug::log("--- map, filter, flat_map, enumerate, for_each ---");
+  let acc = 0;
+  (0..10)
+    .map(fn* (x: N32) { x * x })
+    .filter(fn* (&x: &N32) { x % 2 != 0 })
+    .flat_map(fn* (x: N32) { List::new(x, x).iter() })
+    .map(fn* (x: N32) {
+      acc += x;
+      acc
+    })
+    .enumerate()
+    .for_each(fn* ((i: N32, x: N32)) { debug::log("{i}: {x}"); })
+  ;
+
+  debug::log("--- windows ---");
+  for (x, y) in [1, 2, 3, 4, 5].iter().windows() {
+    debug::log("{x}, {y}");
+  }
+  for (x, y, z) in [6, 7].iter().windows() {
+    debug::log("{x}, {y}, {z}");
+  }
+  for (x, y, z) in [8, 9, 10].iter().windows() {
+    debug::log("{x}, {y}, {z}");
+  }
+
+  debug::log("--- take, inspect ---");
+  let iter = (0..100).inspect(fn* (&x: &N32) { debug::log("{x}") });
+  for x in iter.take(10) {
+    debug::log("{x}");
+  }
+  debug::log("--- take_while ---");
+  for x in iter.take_while(fn* (&x: &N32) { x < 10 }) {
+    debug::log("{x}");
+  }
+
+  debug::log("--- skip, skip_while ---");
+  let iter = (0..20).skip(10).skip_while(fn* (&x: &N32) {
+    debug::log("{x}");
+    x < 15
+  });
+  for x in iter {
+    debug::log("{x}");
+  }
+
+  debug::log("--- zip, inspect ---");
+  let a = (0..5).inspect(fn* (&x: &N32) { debug::log("x: {x}") });
+  let b = (0..5).inspect(fn* (&y: &N32) { debug::log("y: {y}") });
+  for t in (a, b) {
+    debug::log("{t.show()}");
+  }
+
+  debug::log("--- zip_shortest, inspect ---");
+  for (a, b) in [(5, 3), (3, 5)].iter() {
+    debug::log("{a}, {b}");
+    let a = (0..a).inspect(fn* (&x: &N32) { debug::log("x: {x}") });
+    let b = (0..b).inspect(fn* (&y: &N32) { debug::log("y: {y}") });
+    for t in a.zip_shortest(b) {
+      debug::log("{t.show()}");
+    }
+  }
+
+  debug::log("--- filter, all, count, any, reduce ---");
+  debug::log("{
+    (2..46)
+      .filter(fn* (&n: &N32) {
+        debug::log("{n}?");
+        (2..n).all(fn* (m: N32) {
+          debug::log("{m}");
+          n % m != 0
+        })
+      })
+      .count()
+  }");
+  debug::log("{
+    (2..46)
+      .filter(fn* (&n: &N32) {
+        debug::log("{n}?");
+        !(2..n).any(fn* (m: N32) {
+          debug::log("{m}");
+          n % m == 0
+        })
+      })
+      .reduce(fn* (a: N32, b: N32) { a + b })
+      .show()
+  }");
+
+  debug::log("--- inspect, nth, last, collect ---");
+  let iter = (0..10).inspect(fn* (&n: &N32) { debug::log("{n}") });
+  debug::log("{iter.nth(3).show()}");
+  debug::log("{iter.last().show()}");
+  debug::log("{iter.collect[List]().show()}");
+  debug::log("{[0, 1, 2, 3, 4, 1, 3].iter().collect[Set[N32]]().show()}");
+  debug::log("{
+    [0, 1, 2, 1].iter().zip(['a', 'b', 'c', 'd'].iter()).collect[Map[N32, Char]]().show()
+  }");
+
+  debug::log("--- fold ---");
+  debug::log("{(0..5).fold("_", fn* (a: String, b: N32) { "({a}, {b})" })}");
+
+  debug::log("--- filter_map, map_while, forked, collect, find, find_map ---");
+  let nums = [
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    [1, 3, 5, 7, 9],
+    [0, 1, 1, 2, 3, 5, 8],
+    [2, 3, 5, 7],
+    [0, 1, 4, 9],
+    [1, 2, 4, 8],
+    [6],
+  ];
+  debug::log("{
+    (0..11)
+      .map(fn* (i: N32) {
+        nums.iter_ref().filter_map(fn* (&l: &List[N32]) { l.at(i) }).forked().collect[List]()
+      })
+      .collect[List]()
+      .show()
+  }");
+  debug::log("{
+    (0..11)
+      .map(fn* (i: N32) {
+        nums.iter_ref().map_while(fn* (&l: &List[N32]) { l.at(i) }).forked().collect[List]()
+      })
+      .collect[List]()
+      .show()
+  }");
+  nums.reverse();
+  debug::log("{
+    (0..11)
+      .map(fn* (i: N32) { nums.iter_ref().find(fn* (&&l: &&List[N32]) { l.len() > i }).as_fork() })
+      .collect[List]()
+      .show()
+  }")
+  debug::log("{
+    (0..11)
+      .map(fn* (i: N32) { nums.iter_ref().find_map(fn* (&l: &List[N32]) { l.at(i) }).as_fork() })
+      .collect[List]()
+      .show()
+  }")
+
+  debug::log("--- chunks 3 ---");
+  for x in iter.chunks(3) {
+    debug::log("{x.show()}");
+  }
+
+  debug::log("--- chunks 1 ---");
+  for x in iter.chunks(1) {
+    debug::log("{x.show()}");
+  }
+
+  debug::log("--- chunks 0 ---");
+  for x in iter.chunks(0) {
+    debug::log("{x.show()}");
+  }
+
+  debug::log("--- max, min ---");
+  let iter = [1, 2, 3, 4, 9, 6, 0, 8, 7].iter();
+
+  debug::log("max: {iter.max().assume()}");
+  debug::log("min: {iter.min().assume()}");
+
+  let iter = ([] as List[String]).iter();
+
+  debug::log("max: {iter.max().show()}");
+  debug::log("min: {iter.min().show()}");
+}

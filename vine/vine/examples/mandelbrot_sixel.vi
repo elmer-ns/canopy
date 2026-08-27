@@ -1,0 +1,80 @@
+
+use #root::ops::elementwise as _;
+
+const max_iter: N32 = 50;
+const width: N32 = black_box(512);
+const height: N32 = black_box(512);
+const scale: F32 = 2.6;
+const center: (F32, F32) = (-0.8, 0.0);
+
+pub fn main(&io: &IO) {
+  io.print_bytes([27, 80, 113]);
+
+  for c in 0..101 {
+    io.print_char('#');
+    io.print(c as String);
+    io.print_char(';');
+    io.print_char('2');
+    io.print_char(';');
+    io.print(c as String);
+    io.print_char(';');
+    io.print(c as String);
+    io.print_char(';');
+    io.print(c as String);
+  }
+
+  let row = 1;
+  for j in 0..height {
+    let last_color = 0;
+    let count = 0;
+    io.print("#0");
+
+    for i in 0..width {
+      let pos = (i as F32 + 0.5, j as F32 + 0.5) - (width as F32, height as F32) / 2.0;
+      let (x, y) = center + pos * scale / width as F32;
+      let color = mandelbrot(x, y);
+
+      if color != last_color {
+        io.print_char('!');
+        io.print(count as String);
+        io.print_byte(63 + row);
+        io.print_char('#');
+        io.print(color as String);
+        count = 1;
+      } else {
+        count += 1;
+      }
+      last_color = color;
+    }
+
+    io.print_char('!');
+    io.print(count as String);
+    io.print_byte(63 + row);
+
+    row *= 2;
+    io.print_char(if row > 32 {
+      row = 1;
+      '-'
+    } else {
+      row = row;
+      '$'
+    });
+  }
+  io.print_bytes([27, 92]);
+  io.flush();
+}
+
+fn mandelbrot(x0: F32, y0: F32) -> N32 {
+  let x = 0.0;
+  let y = 0.0;
+  let x2 = 0.0;
+  let y2 = 0.0;
+  let i = 0;
+  while (i < max_iter) & (x2 + y2 < 4.0) {
+    i += 1;
+    (x, y) = (x2 - y2 + x0, 2.0 * x * y + y0);
+    x2 = x * x;
+    y2 = y * y;
+  }
+  (i * 101 / max_iter) % 101
+}

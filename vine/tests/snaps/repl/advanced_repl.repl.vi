@@ -1,0 +1,32 @@
+
+let io: IO = <IO>;
+> #[impl(Show)] struct Foo(N32, F32, Char, String);
+
+let io: IO = <IO>;
+> Foo(1, 1.1, '1', "11")
+Foo(1, 1.10000002, '1', "11")
+
+let io: IO = <IO>;
+> #[impl(Show)] struct Bar();
+
+let io: IO = <IO>;
+> Bar()
+Bar()
+
+let io: IO = <IO>;
+> Some([None(), Some(1, 2)])
+Some([None(), Some(1, 2)])
+
+let io: IO = <IO>;
+> (1, (2, 3, (4, 5, 6, (7, 8, 9, 10))))
+(1, (2, 3, (4, 5, 6, (7, 8, 9, 10))))
+
+let io: IO = <IO>;
+> (((),()),((),()))
+(((), ()), ((), ()))
+
+let io: IO = <IO>;
+> [Ok(1234), Err("oh no")]
+[Ok(1234), Err("oh no")]
+
+let io: IO = <IO>;

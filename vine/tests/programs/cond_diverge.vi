@@ -1,0 +1,13 @@
+
+// @run -d
+
+pub fn main(&io: &IO) {
+  let x = "abcd";
+  loop {
+    if x!.pop_front() is Some(c) and (c == 'a' or c == 'b') {} else {
+      break;
+    }
+    continue;
+  }
+  io.println(x);
+}

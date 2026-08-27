@@ -1,0 +1,23 @@
+
+Error: the net did not return its `IO` handle
+
+Error: a linear extrinsic was erased
+
+Interactions
+  Total                4_577
+  Annihilate           1_832
+  Commute                  0
+  Copy                   489
+  Erase                  194
+  Graft                  535
+  Extrinsic            1_527
+
+Parallelism
+  Depth                3_082
+  Breadth                  1
+  Speedup                 17 cB
+
+Memory
+  Heap                   720 B
+  Allocated           90_880 B
+  Freed               90_880 B

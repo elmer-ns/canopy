@@ -1,0 +1,53 @@
+
+use #root::{data::Map, ops::elementwise as _};
+
+pub fn main(&io: &IO) {
+  let input = io.full_input();
+
+  let antennas = Map::empty[Char, List[(N32, N32)]];
+  let antinodes1 = Map::empty[(N32, N32)];
+  let antinodes2 = Map::empty[(N32, N32)];
+
+  let grid = input.split_trim("\n");
+
+  let width = (*grid.at(0).assume()).len();
+  let height = grid.len();
+
+  let fn check_antinode((x: N32, y: N32)) {
+    if x < width and y < height {
+      antinodes1.insert((x, y), ());
+    }
+  }
+
+  let fn check_dir((x: N32, y: N32), dir: (N32, N32)) {
+    while x < width and y < height {
+      antinodes2.insert((x, y), ());
+      (x, y) += dir;
+    }
+  }
+
+  let y = 0;
+  for row in grid.iter() {
+    let x = 0;
+    for frequency in row.iter() {
+      if frequency != '.' {
+        let &antennas = antennas.at_or_insert(frequency, []);
+        let pos = (x, y);
+        for other_pos in antennas.iter() {
+          check_antinode(pos + pos - other_pos);
+          check_antinode(other_pos + other_pos - pos);
+          let (X, Y) = other_pos;
+          let dir = (pos - other_pos) / N32::gcd(x.diff(X), y.diff(Y));
+          check_dir(pos, dir);
+          check_dir(pos - dir, (0, 0) - dir);
+        }
+        antennas.push_back(pos);
+      }
+      x += 1;
+    }
+    y += 1;
+  }
+
+  io.println("Part 1: {antinodes1.len()}");
+  io.println("Part 2: {antinodes2.len()}");
+}

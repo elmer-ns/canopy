@@ -1,0 +1,205 @@
+
+let io: IO = <IO>;
+> let s = "hello world!";
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.len()
+12
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.starts_with(&"")
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.starts_with(&"h")
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.starts_with(&"hello ")
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.starts_with(&"world")
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.starts_with(&"held")
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.starts_with(&"hello world! hi")
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.ends_with(&"")
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.ends_with(&"!")
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.ends_with(&"world!")
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.ends_with(&"hello")
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> s.ends_with(&"hello world! hi")
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "".ends_with(&"")
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "".ends_with(&"hi")
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "" == ""
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "" != ""
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "hello" == "hello"
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "hello" != "hello"
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "hello" == "world"
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "hello" != "world"
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "hello" == "hello world"
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> "world" == "hello world"
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+> let x = "hi";
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> x == "xy"
+false
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> x == "hi"
+true
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> x
+"hi"
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "   hi   ".trim_front()
+"hi   "
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "   hi   ".trim_back()
+"   hi"
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "   hi   ".trim()
+"hi"
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "\n\n\n\n\t\thello    \n\t    world\n\n\n \t\r\n".trim()
+"hello    \n\t    world"
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "".trim()
+""
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "hi".trim()
+"hi"
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "abcdefg".split_at(3)
+("abc", "defg")
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "abcdefg".split_at(0)
+("", "abcdefg")
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "abcdefg".split_at(7)
+("abcdefg", "")
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "\0\t\r\n\x04\x06\x46\u{4646}\"\{'"
+"\0\t\r\n\x04\x06F\u{4646}\"\{'"
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
+> "\0\t\r\n\x04\x06\x46\u{4646}\"\{'"!
+['\0', '\t', '\r', '\n', '\x04', '\x06', 'F', '\u{4646}', '"', '{', '\'']
+
+let io: IO = <IO>;
+let s: String = "hello world!";
+let x: String = "hi";
