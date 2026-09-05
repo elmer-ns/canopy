@@ -1,0 +1,13 @@
+
+pub fn main(&io: &IO) {
+  let i = 0;
+
+  while io.forever() {
+    io.println("{i}");
+    i += 1;
+
+    if i > 1000 {
+      break;
+    }
+  }
+}

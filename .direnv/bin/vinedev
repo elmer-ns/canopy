@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+echo $PROJECT_ROOT
+
+exec cargo run \
+    --manifest-path "$PROJECT_ROOT/vine/Cargo.toml" \
+    --bin vine \
+    -- "$@"
