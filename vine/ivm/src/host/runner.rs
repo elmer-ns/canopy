@@ -27,18 +27,21 @@ use crate::{
   },
 };
 
-pub struct Runner<'ivm, 'ext> {
+pub struct Runner<'ivm, 'ext, 'tab> {
   io: ExtTy<'ivm, IO>,
   runtime: Runtime<'ivm, 'ext>,
   root: Wire<'ivm>,
+
+  table: &'tab mut Table,
+  host: &'ext Host<'ivm>,
 }
 
-impl<'ivm, 'ext> Runner<'ivm, 'ext> {
+impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
   pub fn new(
     heap: &'ivm mut Heap,
     host: &'ext mut Host<'ivm>,
     extrinsics: impl Register<Host<'ivm>>,
-    table: &mut Table,
+    table: &'tab mut Table,
     nets: &HashMap<NameId, FlatNet>,
   ) -> Self {
     let io = host.register_ext_ty::<IO>();
@@ -55,7 +58,7 @@ impl<'ivm, 'ext> Runner<'ivm, 'ext> {
     runtime.link_wire(node.1, Port::new_ext_val(io.wrap_static(IO)));
     runtime.link(Port::new_graft(main), node.0);
 
-    Self { io, root: node.2, runtime }
+    Self { io, root: node.2, runtime, table, host }
   }
 
   pub fn normalize(
@@ -65,11 +68,11 @@ impl<'ivm, 'ext> Runner<'ivm, 'ext> {
     hooks: impl Hooks,
   ) -> (Stats, Flags) {
     if breadth_first {
-      self.runtime.normalize_breadth_first(hooks);
+      self.runtime.normalize_breadth_first(hooks, self.table, self.host);
     } else if workers > 0 {
-      self.runtime.normalize_parallel(workers)
+      self.runtime.normalize_parallel(workers, self.table, self.host)
     } else {
-      self.runtime.normalize(hooks);
+      self.runtime.normalize(hooks, self.table, self.host);
     }
 
     let out = self.runtime.follow(Port::new_wire(self.root));

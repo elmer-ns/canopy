@@ -5,10 +5,15 @@ use std::{
   time::Instant,
 };
 
-use crate::runtime::{Runtime, port::Port};
+use ivy::name::Table;
+
+use crate::{
+  host::Host,
+  runtime::{Runtime, port::Port},
+};
 
 impl<'ivm> Runtime<'ivm, '_> {
-  pub fn normalize_parallel(&mut self, threads: usize) {
+  pub fn normalize_parallel(&mut self, threads: usize, _table: &mut Table, _host: &Host<'ivm>) {
     self.do_fast();
 
     let shared = Vec::from_iter((0..threads).map(|_| Shared::default()));

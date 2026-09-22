@@ -18,8 +18,11 @@ pub mod word;
 pub(crate) mod allocator;
 mod interact;
 
-use crate::runtime::{
-  allocator::Allocator, ext::Extrinsics, flags::Flags, port::Port, stats::Stats,
+use ivy::name::Table;
+
+use crate::{
+  host::Host,
+  runtime::{allocator::Allocator, ext::Extrinsics, flags::Flags, port::Port, stats::Stats},
 };
 
 pub struct Runtime<'ivm, 'ext> {
@@ -60,7 +63,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   }
 
   /// Normalize all nets in this IVM.
-  pub fn normalize(&mut self, mut hooks: impl Hooks) {
+  pub fn normalize(&mut self, mut hooks: impl Hooks, _table: &mut Table, _host: &Host<'ivm>) {
     let start = hooks.now();
     loop {
       hooks.tick(&start, &mut self.stats);
@@ -88,7 +91,12 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   ///
   /// This is useful to get the depth (longest critical path) of the computation
   /// to understand the parallelism of the program.
-  pub fn normalize_breadth_first(&mut self, mut hooks: impl Hooks) {
+  pub fn normalize_breadth_first(
+    &mut self,
+    mut hooks: impl Hooks,
+    _table: &mut Table,
+    _host: &Host<'ivm>,
+  ) {
     let start = hooks.now();
     let mut work = vec![];
     loop {
