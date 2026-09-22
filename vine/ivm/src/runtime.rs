@@ -18,12 +18,74 @@ pub mod word;
 pub(crate) mod allocator;
 mod interact;
 
-use ivy::name::Table;
+use ivy::{name::Table, text::parser::Parser};
 
 use crate::{
+  handle::ProgramHandle,
   host::Host,
-  runtime::{allocator::Allocator, ext::Extrinsics, flags::Flags, port::Port, stats::Stats},
+  program::Program,
+  runtime::{
+    allocator::Allocator,
+    ext::{ExtVal, Extrinsics},
+    flags::Flags,
+    port::Port,
+    stats::Stats,
+    wire::Wire,
+  },
 };
+
+pub(crate) type Encoder<'ivm, T> =
+  Box<dyn Fn(&mut Runtime<'ivm, '_>, T) -> ExtVal<'ivm> + Send + Sync + 'ivm>;
+
+pub(crate) type ParseResult<'ivm> = Result<ProgramHandle<'ivm>, String>;
+
+/// Side effects that can't be handled within an ExtFn but must be completed
+/// before the next interaction
+pub enum RuntimeInterrupt<'ivm> {
+  ParseIvy { source: String, output: Wire<'ivm>, output_encoder: Encoder<'ivm, ParseResult<'ivm>> },
+}
+
+pub struct Interrupts<'ivm> {
+  interrupts: Vec<RuntimeInterrupt<'ivm>>,
+}
+
+impl<'ivm> Interrupts<'ivm> {
+  pub fn new() -> Self {
+    Self { interrupts: Vec::new() }
+  }
+
+  pub fn push(&mut self, interrupt: RuntimeInterrupt<'ivm>) {
+    self.interrupts.push(interrupt);
+  }
+
+  pub fn handle_interrupts(
+    &mut self,
+    rt: &mut Runtime<'ivm, '_>,
+    table: &mut Table,
+    host: &Host<'ivm>,
+  ) {
+    for interrupt in self.interrupts.drain(..) {
+      match interrupt {
+        RuntimeInterrupt::ParseIvy { source, output, output_encoder } => {
+          let result = {
+            Parser::parse(table, &source)
+              .and_then(|nets| nets.to_flat_nets())
+              .map(|nets| {
+                let program = Program::new(host, table, &nets);
+                let handle = ProgramHandle::new(host.ivm.programs.push(Box::new(program)));
+
+                handle
+              })
+              .map_err(|diag| diag.to_string())
+          };
+
+          let output_val = (output_encoder)(rt, result);
+          rt.link_wire(output, Port::new_ext_val(output_val));
+        }
+      }
+    }
+  }
+}
 
 pub struct Runtime<'ivm, 'ext> {
   /// Execution statistics of this runtime.
@@ -46,6 +108,8 @@ pub struct Runtime<'ivm, 'ext> {
 
   /// Used by [`IVM::execute`].
   pub(crate) registers: Vec<Option<Port<'ivm>>>,
+
+  pub(crate) interrupts: Interrupts<'ivm>,
 }
 
 impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
@@ -59,6 +123,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
       active_slow: Vec::new(),
       stats: Stats::default(),
       flags: Flags::default(),
+      interrupts: Interrupts::new(),
     }
   }
 

@@ -12,12 +12,12 @@ use crate::{
   host::{
     Host,
     ext::{
-      ExtFn, ExtInput, ExtInputs, ExtOutput, ExtOutputs, ExtTyBoxed, ExtTyRegister, Invalid, Live,
-      error,
+      ExtFn, ExtInput, ExtInputs, ExtOutput, ExtOutputs, ExtTyBoxed, ExtTyRegister, FromRegister,
+      Invalid, Live, error,
     },
   },
   runtime::{
-    Runtime,
+    ParseResult, Runtime, RuntimeInterrupt,
     addr::Addr,
     ext::{Boxed, ExtTyCast, ExtTyCastStatic, ExtVal},
     graft::Graft,
@@ -33,6 +33,7 @@ pub fn all<'ivm, R: Read, W: Write>(
   stdout: impl Copy + Fn() -> W + Send + Sync + 'ivm,
 ) -> impl Register<Host<'ivm>> {
   (
+    twine(),
     fundamental(),
     arithmetic(),
     io_meta(),
@@ -41,6 +42,22 @@ pub fn all<'ivm, R: Read, W: Write>(
     io_error(),
     io_file(),
   )
+}
+
+/// NOTE: RENAME! (Or split up into appropriately named groups)
+pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
+  (ExtFn("", |host: &mut Host<'ivm>, table: &mut Table| {
+    let output_encoder =
+      <ParseResult<'ivm> as ExtOutput<'ivm, Result<FromRegister, ()>>>::register(host, table);
+
+    move |rt: &mut Runtime<'ivm, '_>, source: String, [output]: [Wire<'ivm>; 1]| {
+      // This clones the output encoder every time, so I might register it somewhere
+      // else instead (I just have to figure out some lifetime stuff)
+      let output_encoder = Box::new(output_encoder.clone());
+
+      rt.interrupts.push(RuntimeInterrupt::ParseIvy { source, output, output_encoder });
+    }
+  }),)
 }
 
 pub fn fundamental<'ivm>() -> impl Register<Host<'ivm>> {
@@ -364,7 +381,7 @@ impl<'ivm> ExtOutput<'ivm, ()> for bool {
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm> + Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
     let u32 = <u32 as ExtOutput<_>>::register(host, table);
     move |rt, value| u32(rt, value as u32)
   }
@@ -385,7 +402,7 @@ impl<'ivm> ExtOutput<'ivm, ()> for i32 {
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm> + Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
     let u32 = <u32 as ExtOutput<_>>::register(host, table);
     move |rt, value| u32(rt, value as u32)
   }
@@ -406,7 +423,7 @@ impl<'ivm> ExtOutput<'ivm, ()> for char {
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm> + Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
     let u32 = <u32 as ExtOutput<_>>::register(host, table);
     move |rt, value| u32(rt, value as u32)
   }
@@ -446,7 +463,8 @@ impl<'ivm, T: ExtOutput<'ivm, W>, W, I: IntoIterator<Item = T>> ExtOutput<'ivm, 
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm, T, I, W> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm, T, I, W> + Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm>
+  {
     let convert_entry = T::register(host, table);
     let list = host.register_ext_ty::<Boxed<ExtList>>();
     move |rt, List(iter)| {
@@ -484,7 +502,8 @@ impl<'ivm, T: ExtOutput<'ivm, W>, W> ExtOutput<'ivm, Vec<W>> for Vec<T> {
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm, T, W> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm, T, W> + Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm>
+  {
     let handle = <List<_> as ExtOutput<_>>::register(host, table);
     move |rt, vec| handle(rt, List(vec))
   }
@@ -504,7 +523,7 @@ impl<'ivm> ExtOutput<'ivm, ()> for String {
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm> + Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> {
     let handle = <List<_> as ExtOutput<_>>::register(host, table);
     // SAFETY: `handle` drains the `Chars` iterator synchronously before returning,
     // and `str` is owned by this call, so the borrow never actually escapes past
@@ -519,7 +538,7 @@ impl<'ivm, T: ExtOutput<'ivm, TW>, TW, E: ExtOutput<'ivm, EW>, EW> ExtOutput<'iv
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm, T, E, TW, EW> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm>
+  ) -> impl use<'ivm, T, E, TW, EW> + Live<'ivm> + Fn(&mut Runtime<'ivm, '_>, Self) -> ExtVal<'ivm> + Clone
   {
     let handle_t = T::register(host, table);
     let handle_e = E::register(host, table);

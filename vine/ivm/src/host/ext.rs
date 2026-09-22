@@ -187,7 +187,7 @@ pub trait ExtOutput<'ivm, W>: Sized {
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm, Self, W> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm>;
+  ) -> impl use<'ivm, Self, W> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm> + Clone;
 }
 
 pub struct FromRegister;
@@ -207,7 +207,7 @@ impl<'ivm, T: ExtTyRegister<'ivm>> ExtOutput<'ivm, FromRegister> for T {
   fn register(
     host: &mut Host<'ivm>,
     _: &mut Table,
-  ) -> impl use<'ivm, T> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm, T> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm> + Clone {
     let ty = host.register_ext_ty::<T>();
     move |rt, value| ty.wrap(rt, value)
   }
@@ -230,7 +230,7 @@ impl<'ivm, T: ExtTyBoxed<'ivm>> ExtOutput<'ivm, FromBoxed> for T {
   fn register(
     host: &mut Host<'ivm>,
     _: &mut Table,
-  ) -> impl use<'ivm, T> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm, T> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm> + Clone {
     let ty = host.register_ext_ty::<Boxed<T>>();
     move |rt, value| ty.wrap(rt, Boxed::new(value))
   }
@@ -250,7 +250,7 @@ impl<'ivm> ExtOutput<'ivm, ()> for ExtVal<'ivm> {
   fn register(
     _: &mut Host<'ivm>,
     _: &mut Table,
-  ) -> impl use<'ivm> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm> {
+  ) -> impl use<'ivm> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self) -> ExtVal<'ivm> + Clone {
     |_, value| value
   }
 }
@@ -391,7 +391,7 @@ impl<
   'ivm,
   const I: usize,
   const O: usize,
-  F: FnOnce(&mut Host<'ivm>, &mut Table) -> G,
+  F: FnOnce(&mut Host<'ivm>, &mut Table) -> G + 'ivm,
   G: ExtFn<'ivm, I, O, W>,
   W,
 > ExtFn<'ivm, I, O, WithHost<W>> for F

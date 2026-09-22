@@ -3,6 +3,7 @@ use std::{any::TypeId, collections::HashMap};
 use ivy::name::NameId;
 
 use crate::{
+  program::Program,
   runtime::{
     Runtime,
     allocator::Allocator,
@@ -18,6 +19,7 @@ pub mod runner;
 
 pub struct IVM<'ivm> {
   heaps: Arena<Heap>,
+  pub(crate) programs: Arena<Program<'ivm>>,
   pub(crate) grafts: Arena<[Graft<'ivm>]>,
   pub(crate) branches: Arena<Box<[*const Graft<'ivm>]>>,
 }
@@ -25,7 +27,12 @@ pub struct IVM<'ivm> {
 impl<'ivm> IVM<'ivm> {
   #[allow(clippy::new_without_default)]
   pub fn new() -> Self {
-    Self { heaps: Default::default(), grafts: Default::default(), branches: Default::default() }
+    Self {
+      heaps: Default::default(),
+      programs: Default::default(),
+      grafts: Default::default(),
+      branches: Default::default(),
+    }
   }
 }
 
