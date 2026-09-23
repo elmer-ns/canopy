@@ -46,7 +46,7 @@ pub fn all<'ivm, R: Read, W: Write>(
 
 /// NOTE: RENAME! (Or split up into appropriately named groups)
 pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
-  (ExtFn("", |host: &mut Host<'ivm>, table: &mut Table| {
+  (ExtFn("ivm:ivy:parse", |host: &mut Host<'ivm>, table: &mut Table| {
     let output_encoder =
       <ParseResult<'ivm> as ExtOutput<'ivm, Result<FromRegister, ()>>>::register(host, table);
 
