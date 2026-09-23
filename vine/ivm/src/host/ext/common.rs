@@ -5,10 +5,11 @@ use std::{
   mem::transmute,
 };
 
-use ivy::name::Table;
+use ivy::{name::Table, text::parser::Parser};
 use vine_util::register::Register;
 
 use crate::{
+  handle::ProgramHandle,
   host::{
     Host,
     ext::{
@@ -16,8 +17,9 @@ use crate::{
       Invalid, Live, error,
     },
   },
+  program::Program,
   runtime::{
-    ParseResult, Runtime, RuntimeInterrupt,
+    ParseResult, Runtime,
     addr::Addr,
     ext::{Boxed, ExtTyCast, ExtTyCastStatic, ExtVal},
     graft::Graft,
@@ -51,11 +53,27 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
       <ParseResult<'ivm> as ExtOutput<'ivm, Result<FromRegister, ()>>>::register(host, table);
 
     move |rt: &mut Runtime<'ivm, '_>, source: String, [output]: [Wire<'ivm>; 1]| {
-      // This clones the output encoder every time, so I might register it somewhere
-      // else instead (I just have to figure out some lifetime stuff)
+      // This clones the output encoder for every call of the ExtFn, so I might
+      // register it somewhere else instead (I just have to figure out some
+      // lifetime stuff I think)
       let output_encoder = Box::new(output_encoder.clone());
 
-      rt.interrupts.push(RuntimeInterrupt::ParseIvy { source, output, output_encoder });
+      rt.traps.run(move |rt: &mut Runtime, table: &mut Table, host: &Host| {
+        let result = {
+          Parser::parse(table, &source)
+            .and_then(|nets| nets.to_flat_nets())
+            .map(|nets| {
+              let program = Program::new(host, table, &nets);
+              let handle = ProgramHandle::new(host.ivm.programs.push(Box::new(program)));
+
+              handle
+            })
+            .map_err(|diag| diag.to_string())
+        };
+
+        let output_val = (output_encoder)(rt, result);
+        rt.link_wire(output, Port::new_ext_val(output_val));
+      });
     }
   }),)
 }

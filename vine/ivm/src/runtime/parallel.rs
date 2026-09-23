@@ -13,8 +13,11 @@ use crate::{
 };
 
 impl<'ivm> Runtime<'ivm, '_> {
-  pub fn normalize_parallel(&mut self, threads: usize, _table: &mut Table, _host: &Host<'ivm>) {
-    self.do_fast();
+  pub fn normalize_parallel(&mut self, threads: usize, table: &mut Table, host: &Host<'ivm>) {
+    while let Some((a, b)) = self.active_fast.pop() {
+      self.interact(a, b);
+      self.handle_traps(table, host);
+    }
 
     let shared = Vec::from_iter((0..threads).map(|_| Shared::default()));
     let start = Instant::now();
@@ -96,7 +99,9 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
       let mut watermark = self.ivm.active_slow.len();
       let start = Instant::now();
       for _ in 0..ERA_LENGTH {
-        self.ivm.do_fast();
+        while let Some((a, b)) = self.ivm.active_fast.pop() {
+          self.ivm.interact(a, b);
+        }
         if let Some((a, b)) = self.ivm.active_slow.pop() {
           watermark = watermark.min(self.ivm.active_slow.len());
           self.ivm.interact(a, b);
