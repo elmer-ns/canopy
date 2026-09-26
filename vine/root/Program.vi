@@ -1,0 +1,20 @@
+
+use #root::Ext;
+
+pub type Program;
+
+pub type ResolveError = String;
+
+use #root::util::{duplicate, erase};
+
+pub impl : Ext[Program] = safe Ext::identity;
+pub impl : Fork[Program] = safe duplicate;
+pub impl : Drop[Program] = safe erase;
+
+pub fn .resolve(Program: Program, name: String) -> Result[Graft, ResolveError] {
+  let result: Ext[Result[Graft, ResolveError]] = safe $ivy {
+    ${Program as Ext} = vi:ext#2[ivm:program:resolve](${name as Ext} ^)
+  };
+
+  result as Result[Graft, ResolveError]
+}

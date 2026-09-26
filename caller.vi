@@ -1,0 +1,25 @@
+
+pub fn main(&io: &IO) {
+  // I'm so sorry for this
+  let src =
+    "test:main \{\n  ^ = ivm:x(ivm:x(0 1) ivm:eraser)\n  ivm:x(ivm:x(0 1) ivm:n32) = ivm:graft[:test::main#1]\n  ivm:eraser = ivm:eraser\n}\n\niv:main \{\n  ^ = ivm:x(0 1)\n  ivm:graft[:test::main] = ivm:x(ivm:x(0 1) ivm:eraser)\n}\n\n:test::main \{\n  ^ = ivm:x(ivm:x(0 1) ivm:eraser)\n  ivm:x(ivm:x(0 1) ivm:n32) = ivm:graft[:test::main#1]\n  ivm:eraser = ivm:eraser\n}\n\n:root::data::List::Iter::advance#2 \{\n  ^ = ivm:x(\n    ivm:ext:merge[vi:n32:sub](ivm:n32#1 0)\n    ivm:x(\n      ivm:x(1 2)\n      ivm:x(3 ivm:x(ivm:n32#1 ivm:x(1 ivm:x(0 ivm:x(2 3)))))\n    )\n  )\n}\n\n:root::data::List::Iter::advance#3 \{\n  ^ = ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:n32 ivm:eraser))))\n}\n\n:root::IO::print#4 \{\n  ^ = ivm:x(ivm:x(0 0) ivm:eraser)\n}\n\n:root::IO::print#5 \{\n  ^ = ivm:x(\n    ivm:x(ivm:ext:merge[root:io:print_char](0 1) 2)\n    ivm:x(0 ivm:x(\n      ivm:y(3 ivm:ext:merge[vi:n32:ne](ivm:n32 ivm:ext:merge[ivm:branch](\n        ivm:branch[:root::data::List::Iter::advance#3, :root::data::List::Iter::advance#2]\n        ivm:x(3 ivm:x(4 ivm:x(5 ivm:x(ivm:ext:merge[ivm:branch](\n          ivm:branch[:root::IO::print#4, :root::IO::print#5]\n          ivm:x(ivm:x(1 2) 6)\n        ) 6))))\n      )))\n      ivm:x(4 5)\n    ))\n  )\n}\n\n:root::numeric::N32::to_string::cast#2 \{\n  ^ = ivm:x(ivm:y(0 ivm:ext:merge[vi:n32:ne](ivm:n32 ivm:ext:merge[ivm:branch](\n    ivm:branch[:root::numeric::N32::to_string::cast#6, :root::numeric::N32::to_string::cast#5]\n    ivm:x(0 ivm:x(ivm:x(ivm:n32 ivm:x(1 1)) 2))\n  ))) 2)\n}\n\n:root::numeric::N32::to_string::cast#3 \{\n  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#1 ivm:x(ivm:x(ivm:n32#48 0) 0)))\n}\n\n:root::numeric::N32::to_string::cast#5 \{\n  ^ = ivm:x(\n    ivm:y(\n      ivm:ext:merge[vi:n32:div](ivm:n32#10 ivm:y(0 ivm:ext:merge[vi:n32:ne](ivm:n32 ivm:ext:merge[ivm:branch](\n        ivm:branch[:root::numeric::N32::to_string::cast#6, :root::numeric::N32::to_string::cast#5]\n        ivm:x(0 ivm:x(ivm:x(1 ivm:x(ivm:x(2 3) 4)) 5))\n      ))))\n      ivm:ext:merge[vi:n32:rem](ivm:n32#10 ivm:ext:merge:swap[vi:n32:add](ivm:n32#48 2))\n    )\n    ivm:x(ivm:x(\n      ivm:ext:merge:swap[vi:n32:add](ivm:n32#1 1)\n      ivm:x(3 4)\n    ) 5)\n  )\n}\n\n:root::numeric::N32::to_string::cast#6 \{\n  ^ = ivm:x(ivm:eraser ivm:x(0 0))\n}\n\n:test::main#1 \{\n  ^ = ivm:x(ivm:x(ivm:ext:split[vi:io:ready](ivm:ext:merge[ivm:branch](\n    ivm:branch[:test::main#3, :test::main#2]\n    ivm:x(ivm:x(0 1) 2)\n  ) 0) 1) 2)\n}\n\n:test::main#2 \{\n  ^ = ivm:x(\n    ivm:x(0 1)\n    ivm:y(\n      ivm:ext:merge[vi:n32:add](ivm:n32#1 ivm:y(2 ivm:ext:merge:swap[vi:n32:lt](ivm:n32#0x3e8 ivm:ext:merge[ivm:branch](\n        ivm:branch[:test::main#6, :test::main#5]\n        ivm:x(ivm:x(3 1) 2)\n      ))))\n      ivm:y(4 ivm:ext:merge[vi:n32:ne](ivm:n32 ivm:ext:merge[ivm:branch](\n        ivm:branch[:root::numeric::N32::to_string::cast#3, :root::numeric::N32::to_string::cast#2]\n        ivm:x(4 ivm:x(\n          ivm:y(5 ivm:ext:merge[vi:n32:ne](ivm:n32 ivm:ext:merge[ivm:branch](\n            ivm:branch[:root::data::List::Iter::advance#3, :root::data::List::Iter::advance#2]\n            ivm:x(5 ivm:x(6 ivm:x(7 ivm:x(ivm:ext:merge[ivm:branch](\n              ivm:branch[:root::IO::print#4, :root::IO::print#5]\n              ivm:x(ivm:x(0 ivm:ext:merge[root:io:print_char](ivm:n32#10 3)) 8)\n            ) 8))))\n          )))\n          ivm:x(6 7)\n        ))\n      )))\n    )\n  )\n}\n\n:test::main#3 \{\n  ^ = ivm:x(ivm:x(0 0) ivm:eraser)\n}\n\n:test::main#5 \{\n  ^ = ivm:x(ivm:x(0 0) ivm:eraser)\n}\n\n:test::main#6 \{\n  ^ = ivm:x(ivm:x(ivm:ext:split[vi:io:ready](ivm:ext:merge[ivm:branch](\n    ivm:branch[:test::main#3, :test::main#2]\n    ivm:x(ivm:x(0 1) 2)\n  ) 0) 1) 2)\n}\n"
+  ;
+  let program = parse_ivy(src);
+
+  match program {
+    Ok(program) {
+      io.println("Loaded Program");
+      let graft = program.resolve(":test::main");
+
+      match graft {
+        Ok(graft) {
+          io.println("Loaded Graft");
+          graft.invoke(&io);
+          io.println("Back to caller!");
+        }
+        Err(err) { io.println("Error + {err}") }
+      }
+    }
+    Err(err) { io.println("Error: + {err}"); }
+  }
+}

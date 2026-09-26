@@ -1,0 +1,12 @@
+
+use #root::util::{duplicate, erase};
+
+pub type Graft;
+
+pub impl : Ext[Graft] = safe Ext::identity;
+pub impl : Fork[Graft] = safe duplicate;
+pub impl : Drop[Graft] = safe erase;
+
+pub fn .invoke[I, O](graft: Graft, input: I) -> O {
+  safe $ivy { ${graft as Ext} = vi:ext#1[ivm:graft:invoke](${input} ^) }
+}

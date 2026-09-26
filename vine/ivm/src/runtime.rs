@@ -21,7 +21,7 @@ mod interact;
 use ivy::name::Table;
 
 use crate::{
-  handle::ProgramHandle,
+  handle::{GraftHandle, ProgramHandle},
   host::Host,
   runtime::{allocator::Allocator, ext::Extrinsics, flags::Flags, port::Port, stats::Stats},
 };
@@ -30,6 +30,7 @@ use crate::{
 // ExtVal<'ivm> + Send + Sync + 'ivm>;
 
 pub(crate) type ParseResult<'ivm> = Result<ProgramHandle<'ivm>, String>;
+pub(crate) type ResolveResult<'ivm> = Result<GraftHandle<'ivm>, String>;
 
 /// Side effects that can't be handled within an ExtFn but must be completed
 /// before the next interaction.

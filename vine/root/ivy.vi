@@ -1,0 +1,12 @@
+
+use #root::Ext;
+
+pub type ParseError = String;
+
+pub fn parse_ivy(source: String) -> Result[Program, ParseError] {
+  let result: Ext[Result[Program, ParseError]] = safe $ivy {
+    ${source as Ext} = vi:ext#1[ivm:ivy:parse](^)
+  };
+
+  result as Result[Program, ParseError]
+}
