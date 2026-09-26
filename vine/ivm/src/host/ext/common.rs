@@ -58,7 +58,7 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
       // lifetime stuff I think)
       let output_encoder = Box::new(output_encoder.clone());
 
-      rt.traps.run(move |rt: &mut Runtime, table: &mut Table, host: &Host| {
+      rt.traps.run(move |table: &mut Table, host: &Host| {
         let result = {
           Parser::parse(table, &source)
             .and_then(|nets| nets.to_flat_nets())
@@ -71,8 +71,10 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
             .map_err(|diag| diag.to_string())
         };
 
-        let output_val = (output_encoder)(rt, result);
-        rt.link_wire(output, Port::new_ext_val(output_val));
+        move |runtime: &mut Runtime<'ivm, '_>| {
+          let output_val = (output_encoder)(runtime, result);
+          runtime.link_wire(output, Port::new_ext_val(output_val));
+        }
       });
     }
   }),)

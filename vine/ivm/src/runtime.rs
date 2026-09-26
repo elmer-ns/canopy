@@ -33,14 +33,17 @@ pub(crate) type ParseResult<'ivm> = Result<ProgramHandle<'ivm>, String>;
 
 /// Side effects that can't be handled within an ExtFn but must be completed
 /// before the next interaction.
-pub type TrapEffect<'ivm> =
-  Box<dyn FnOnce(&mut Runtime<'ivm, '_>, &mut Table, &Host<'ivm>) + Send + Sync + 'ivm>;
+pub type Trap<'ivm> = Box<ExternalTrapEffect<'ivm>>;
+
+pub(crate) type ExternalTrapEffect<'ivm> =
+  dyn FnOnce(&mut Table, &Host<'ivm>) -> Box<InternalTrapEffect<'ivm>> + Send + Sync + 'ivm;
+pub(crate) type InternalTrapEffect<'ivm> = dyn FnOnce(&mut Runtime<'ivm, '_>) + Send + Sync + 'ivm;
 
 /// Queue of side effects that can't be handled within an ExtFn but must be
 /// completed before the next interaction through deferring calculations to the
 /// main thread.
 pub struct Traps<'ivm> {
-  trap_queue: Vec<TrapEffect<'ivm>>,
+  trap_queue: Vec<Trap<'ivm>>,
 }
 
 impl<'ivm> Traps<'ivm> {
@@ -48,21 +51,48 @@ impl<'ivm> Traps<'ivm> {
     Self { trap_queue: Vec::new() }
   }
 
-  pub fn run<F: FnOnce(&mut Runtime<'ivm, '_>, &mut Table, &Host<'ivm>) + Send + Sync + 'ivm>(
+  pub fn run<
+    E: FnOnce(&mut Table, &Host<'ivm>) -> I + Send + Sync + 'ivm,
+    I: FnOnce(&mut Runtime<'ivm, '_>) + Send + Sync + 'ivm,
+  >(
     &mut self,
-    f: F,
+    f: E,
   ) {
-    self.trap_queue.push(Box::new(f));
+    self.trap_queue.push(Box::new(|t, h| Box::new(f(t, h))));
   }
 
   fn pop(
     &mut self,
-  ) -> Option<impl FnOnce(&mut Runtime<'ivm, '_>, &mut Table, &Host<'ivm>) + use<'ivm>> {
+  ) -> Option<
+    Box<
+      dyn FnOnce(
+          &mut Table,
+          &Host<'ivm>,
+        ) -> Box<dyn FnOnce(&mut Runtime<'ivm, '_>) + Send + Sync + 'ivm>
+        + Send
+        + Sync
+        + 'ivm,
+    >,
+  > {
     self.trap_queue.pop()
   }
 
-  pub fn is_empty(&self) -> bool {
-    self.trap_queue.is_empty()
+  pub fn trap_queue_mut(&mut self) -> &mut Vec<Trap<'ivm>> {
+    &mut self.trap_queue
+  }
+
+  pub fn trap_queue(
+    &self,
+  ) -> &[Box<
+    dyn FnOnce(
+        &mut Table,
+        &Host<'ivm>,
+      ) -> Box<dyn FnOnce(&mut Runtime<'ivm, '_>) + Send + Sync + 'ivm>
+      + Send
+      + Sync
+      + 'ivm,
+  >] {
+    &self.trap_queue
   }
 }
 
@@ -93,8 +123,9 @@ pub struct Runtime<'ivm, 'ext> {
 
 impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   fn handle_traps(&mut self, table: &mut Table, host: &Host<'ivm>) {
-    while let Some(effect) = self.traps.pop() {
-      (effect)(self, table, host);
+    while let Some(external) = self.traps.pop() {
+      let internal = (external)(table, host);
+      internal(self)
     }
   }
 }

@@ -1,5 +1,6 @@
 use core::{mem, ptr};
 use std::{
+  debug_assert,
   sync::{Condvar, Mutex, OnceLock},
   thread::{self, Thread},
   time::Instant,
@@ -9,7 +10,7 @@ use ivy::name::Table;
 
 use crate::{
   host::Host,
-  runtime::{Runtime, port::Port},
+  runtime::{ExternalTrapEffect, InternalTrapEffect, Runtime, port::Port},
 };
 
 impl<'ivm> Runtime<'ivm, '_> {
@@ -33,7 +34,7 @@ impl<'ivm> Runtime<'ivm, '_> {
         s.spawn(move || Worker { ivm, shared, dispatch }.execute());
         WorkerHandle { shared }
       }));
-      Dispatch { active: workers, idle: vec![] }.execute();
+      Dispatch { active: workers, idle: vec![] }.execute(table, host);
     });
 
     self.stats.time_clock += start.elapsed();
@@ -58,6 +59,8 @@ impl<'ivm> Runtime<'ivm, '_> {
 struct Msg<'ivm> {
   kind: MsgKind,
   pairs: Pairs<'ivm>,
+  traps: Vec<Box<ExternalTrapEffect<'ivm>>>,
+  trap_returns: Vec<Box<InternalTrapEffect<'ivm>>>,
 }
 
 #[derive(Default)]
@@ -78,6 +81,8 @@ enum MsgKind {
   WorkerShare,
   WorkerIdle,
   Exit,
+  Trap,
+  TrapReturn,
 }
 
 struct Worker<'ivm, 'ext, 'w> {
@@ -94,17 +99,44 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
     self.shared.ivm_return.set(self.ivm).ok().unwrap();
   }
 
+  fn interact(&mut self, a: Port<'ivm>, b: Port<'ivm>) {
+    debug_assert!(self.ivm.traps.trap_queue().is_empty());
+    self.ivm.interact(a, b);
+    self.handle_traps();
+  }
+
+  fn handle_traps(&mut self) {
+    if self.ivm.traps.trap_queue().is_empty() {
+      return;
+    }
+
+    let mut msg = self.shared.msg.lock().unwrap();
+
+    debug_assert!(msg.traps.is_empty());
+
+    msg.kind = MsgKind::Trap;
+    mem::swap(&mut msg.traps, &mut self.ivm.traps.trap_queue_mut());
+
+    let mut msg =
+      self.shared.condvar.wait_while(msg, |msg| msg.kind != MsgKind::TrapReturn).unwrap();
+    debug_assert!(msg.traps.is_empty());
+
+    for internal in msg.trap_returns.drain(..) {
+      (internal)(&mut self.ivm)
+    }
+  }
+
   fn work(&mut self) {
     'work: loop {
       let mut watermark = self.ivm.active_slow.len();
       let start = Instant::now();
       for _ in 0..ERA_LENGTH {
         while let Some((a, b)) = self.ivm.active_fast.pop() {
-          self.ivm.interact(a, b);
+          self.interact(a, b);
         }
         if let Some((a, b)) = self.ivm.active_slow.pop() {
           watermark = watermark.min(self.ivm.active_slow.len());
-          self.ivm.interact(a, b);
+          self.interact(a, b);
         } else {
           self.ivm.stats.time_total += start.elapsed();
 
@@ -162,7 +194,7 @@ struct Dispatch<'ivm, 'ext, 'w> {
 }
 
 impl<'ivm, 'ext> Dispatch<'ivm, 'ext, '_> {
-  fn execute(mut self) {
+  fn execute(mut self, table: &mut Table, host: &Host<'ivm>) {
     loop {
       let mut i = 0;
       let mut share_ready = false;
@@ -189,6 +221,21 @@ impl<'ivm, 'ext> Dispatch<'ivm, 'ext, '_> {
             self.active.insert(i + 1, waiting);
             i += 1;
           }
+        } else if msg.kind == MsgKind::Trap {
+          // execute all external trap effects, and send the internal trap effects back to
+          // the worker runtime
+
+          debug_assert!(msg.trap_returns.is_empty());
+
+          let mut traps = mem::take(&mut msg.traps);
+          for external in traps.drain(..) {
+            let internal = (external)(table, host);
+            msg.trap_returns.push(internal);
+          }
+          msg.traps = traps;
+
+          msg.kind = MsgKind::TrapReturn;
+          worker.shared.condvar.notify_one();
         }
         i += 1;
       }
