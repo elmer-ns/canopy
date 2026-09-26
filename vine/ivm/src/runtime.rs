@@ -12,6 +12,7 @@ pub mod graft;
 pub mod heap;
 pub mod port;
 pub mod stats;
+pub mod task;
 pub mod wire;
 pub mod word;
 
@@ -23,7 +24,9 @@ use ivy::name::Table;
 use crate::{
   handle::{GraftHandle, ProgramHandle},
   host::Host,
-  runtime::{allocator::Allocator, ext::Extrinsics, flags::Flags, port::Port, stats::Stats},
+  runtime::{
+    allocator::Allocator, ext::Extrinsics, flags::Flags, port::Port, stats::Stats, task::Task,
+  },
 };
 
 //pub(crate) type Encoder<'ivm, T> = Box<dyn Fn(&mut Runtime<'ivm, '_>, T) ->
@@ -116,6 +119,11 @@ pub struct Runtime<'ivm, 'ext> {
   /// allocate memory).
   pub(crate) active_slow: Vec<(Port<'ivm>, Port<'ivm>)>,
 
+  pub(crate) tasks: Vec<Task<'ivm>>,
+  pub(crate) current_task: usize,
+
+  pub(crate) next_task: Option<(usize, usize)>,
+
   /// Used by [`IVM::execute`].
   pub(crate) registers: Vec<Option<Port<'ivm>>>,
 
@@ -140,39 +148,100 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
       registers: Vec::new(),
       active_fast: Vec::new(),
       active_slow: Vec::new(),
+
+      tasks: vec![Task { active_fast: Vec::new(), active_slow: Vec::new() }],
+      current_task: 0,
+
+      next_task: None,
+
       stats: Stats::default(),
       flags: Flags::default(),
       traps: Traps::new(),
     }
   }
 
+  pub(crate) fn set_task(&mut self, task: usize) {
+    debug_assert!(
+      self.tasks[self.current_task].active_fast.is_empty()
+        && self.tasks[self.current_task].active_slow.is_empty()
+    );
+    self.tasks[self.current_task].active_fast = mem::take(&mut self.active_fast);
+    self.tasks[self.current_task].active_slow = mem::take(&mut self.active_slow);
+
+    self.current_task = task;
+    self.active_fast = mem::take(&mut self.tasks[self.current_task].active_fast);
+    self.active_slow = mem::take(&mut self.tasks[self.current_task].active_slow);
+  }
+
   /// Normalize all nets in this IVM.
   pub fn normalize(&mut self, mut hooks: impl Hooks, table: &mut Table, host: &Host<'ivm>) {
     let start = hooks.now();
-    loop {
+
+    let mut task_stack: Vec<(usize, Option<usize>)> = Vec::new();
+    let mut budget: Option<usize> = None;
+
+    'main: loop {
       hooks.tick(&start, &mut self.stats);
 
-      while let Some((a, b)) = self.active_fast.pop() {
+      while !self.active_fast.is_empty() {
+        if let Some(current_budget) = &mut budget {
+          if *current_budget == 0 {
+            let (old_task, old_budget) = task_stack.pop().unwrap();
+            self.set_task(old_task);
+            budget = old_budget;
+            continue 'main;
+          }
+          *current_budget -= 1;
+        }
+
+        let (a, b) = self.active_fast.pop().unwrap();
         self.interact(a, b);
+
+        if let Some((task, task_budget)) = self.next_task.take() {
+          task_stack.push((self.current_task, budget));
+          self.set_task(task);
+          budget = Some(task_budget);
+          continue 'main;
+        }
+
         self.handle_traps(table, host);
       }
 
-      if let Some((a, b)) = self.active_slow.pop() {
+      if !self.active_slow.is_empty() {
+        if let Some(current_budget) = &mut budget {
+          if *current_budget == 0 {
+            let (old_task, old_budget) = task_stack.pop().unwrap();
+            self.set_task(old_task);
+            budget = old_budget;
+            continue;
+          }
+          *current_budget -= 1;
+        }
+
+        let (a, b) = self.active_slow.pop().unwrap();
+
         self.interact(a, b);
+
+        if let Some((task, task_budget)) = self.next_task.take() {
+          task_stack.push((self.current_task, budget));
+          self.set_task(task);
+          budget = Some(task_budget);
+          continue 'main;
+        }
+
         self.handle_traps(table, host);
       } else {
-        break;
+        let Some((old_task, old_budget)) = task_stack.pop() else {
+          break 'main;
+        };
+
+        self.set_task(old_task);
+        budget = old_budget;
+        continue 'main;
       }
     }
 
     hooks.end(&start, &mut self.stats);
-  }
-
-  /// Reduce all "fast" active pairs, returning the number of interactions.
-  pub(crate) fn _do_fast(&mut self) {
-    while let Some((a, b)) = self.active_fast.pop() {
-      self.interact(a, b);
-    }
   }
 
   /// Normalize all nets in breadth-first traversal.
@@ -187,16 +256,46 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   ) {
     let start = hooks.now();
     let mut work = vec![];
-    loop {
+
+    let mut task_stack: Vec<(usize, Option<usize>)> = Vec::new();
+    let mut budget: Option<usize> = None;
+
+    'main: loop {
       hooks.tick(&start, &mut self.stats);
 
       mem::swap(&mut work, &mut self.active_fast);
       work.append(&mut self.active_slow);
       if work.is_empty() {
-        break;
+        let Some((old_task, old_budget)) = task_stack.pop() else {
+          break 'main;
+        };
+
+        self.set_task(old_task);
+        budget = old_budget;
+        continue 'main;
       }
-      for (a, b) in work.drain(..) {
+      while let Some((a, b)) = work.pop() {
+        if let Some(current_budget) = &mut budget {
+          if *current_budget == 0 {
+            let (old_task, old_budget) = task_stack.pop().unwrap();
+            mem::swap(&mut work, &mut self.active_slow);
+            self.set_task(old_task);
+            budget = old_budget;
+            continue 'main;
+          }
+          *current_budget -= 1;
+        }
+
         self.interact(a, b);
+
+        if let Some((task, task_budget)) = self.next_task.take() {
+          task_stack.push((self.current_task, budget));
+          mem::swap(&mut work, &mut self.active_slow);
+          self.set_task(task);
+          budget = Some(task_budget);
+          continue 'main;
+        }
+
         self.handle_traps(table, host);
       }
       self.stats.depth += 1;
