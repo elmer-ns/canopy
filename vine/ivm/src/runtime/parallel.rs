@@ -117,6 +117,7 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
     msg.kind = MsgKind::Trap;
     mem::swap(&mut msg.traps, &mut self.ivm.traps.trap_queue_mut());
 
+    self.dispatch.unpark();
     let mut msg =
       self.shared.condvar.wait_while(msg, |msg| msg.kind != MsgKind::TrapReturn).unwrap();
     debug_assert!(msg.traps.is_empty());
