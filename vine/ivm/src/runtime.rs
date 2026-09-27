@@ -1,7 +1,7 @@
 #![warn(clippy::std_instead_of_core)]
 
 use core::mem;
-use std::time::Instant;
+use std::{debug_assert, println, time::Instant};
 
 mod parallel;
 
@@ -47,7 +47,7 @@ pub enum Trap<'ivm> {
   //SpawnTask { spawn_output: Wire<'ivm>, task_output: Wire<'ivm> },
 }
 
-pub(crate) type ExternalHostTrapFn<'ivm> = dyn FnOnce(&mut Table, &Host<'ivm>, &mut dyn TaskHandler) -> Box<InternalHostTrapFn<'ivm>>
+pub(crate) type ExternalHostTrapFn<'ivm> = dyn FnOnce(&mut Table, &Host<'ivm>, &mut dyn TaskHandler<'ivm>) -> Box<InternalHostTrapFn<'ivm>>
   + Send
   + Sync
   + 'ivm;
@@ -66,7 +66,7 @@ impl<'ivm> Traps<'ivm> {
   }
 
   pub fn host_fn<
-    E: FnOnce(&mut Table, &Host<'ivm>, &mut dyn TaskHandler) -> I + Send + Sync + 'ivm,
+    E: FnOnce(&mut Table, &Host<'ivm>, &mut dyn TaskHandler<'ivm>) -> I + Send + Sync + 'ivm,
     I: FnOnce(&mut Runtime<'ivm, '_>) + Send + Sync + 'ivm,
   >(
     &mut self,
@@ -125,7 +125,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     &mut self,
     table: &mut Table,
     host: &Host<'ivm>,
-    task_handler: &mut SingleThreadedTaskHandler,
+    task_handler: &mut SingleThreadedTaskHandler<'ivm>,
   ) {
     while let Some(trap) = self.traps.pop() {
       match trap {
@@ -166,8 +166,8 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
   pub(crate) fn set_task(&mut self, task: TaskId) -> TaskId {
     debug_assert!(
-      self.tasks.task(self.current_task).unwrap().active_fast.is_empty()
-        && self.tasks.task(self.current_task).unwrap().active_slow.is_empty()
+      self.tasks.task_mut(self.current_task).active_fast.is_empty()
+        && self.tasks.task_mut(self.current_task).active_slow.is_empty()
     );
     self.tasks.task_mut(self.current_task).active_fast = mem::take(&mut self.active_fast);
     self.tasks.task_mut(self.current_task).active_slow = mem::take(&mut self.active_slow);
@@ -194,7 +194,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     mut hooks: impl Hooks,
     table: &mut Table,
     host: &Host<'ivm>,
-    task_handler: &mut SingleThreadedTaskHandler,
+    task_handler: &mut SingleThreadedTaskHandler<'ivm>,
   ) {
     let start = hooks.now();
 
@@ -207,9 +207,11 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
       while !self.active_fast.is_empty() {
         if let Some(current_budget) = &mut task_state.budget {
           if *current_budget == 0 {
+            println!("B1");
             if let Some(task_poll_output) = task_state.output {
               // return 'false' (not done) to TaskControl.poll
-              task_poll_output.write_output(self, false);
+              println!("T1");
+              task_poll_output.write_output(self, None);
             }
 
             let (old_task, old_state) = task_stack.pop().unwrap();
@@ -236,9 +238,11 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
       if !self.active_slow.is_empty() {
         if let Some(current_budget) = &mut task_state.budget {
           if *current_budget == 0 {
+            println!("B2");
             if let Some(task_poll_output) = task_state.output {
               // return 'false' (not done) to TaskControl.poll
-              task_poll_output.write_output(self, false);
+              println!("T2");
+              task_poll_output.write_output(self, None);
             }
 
             let (old_task, old_state) = task_stack.pop().unwrap();
@@ -266,12 +270,27 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
           break 'main;
         };
 
+        let child_task = self.current_task;
+
+        // set the task before writing back the poll output, as the active pair produced
+        // must be owned by the parent (old) task.
+        self.set_task(old_task);
+
+        println!("B3");
         if let Some(task_poll_output) = task_state.output {
+          println!("T3, {:?}", child_task);
           // return 'true' (done) to TaskControl.poll
-          task_poll_output.write_output(self, true);
+          task_poll_output.write_output(self, Some(task_handler.finish_task(child_task)));
+          //println!("(3): active fast has length: {}",
+          // self.active_fast.len());
+          /*debug_assert!(
+            self.active_fast.is_empty() && self.active_slow.is_empty(),
+            "{}, {}",
+            self.active_fast.len(),
+            self.active_slow.len()
+          );*/
         }
 
-        self.set_task(old_task);
         task_state = old_state;
         continue 'main;
       }
@@ -289,7 +308,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     mut hooks: impl Hooks,
     table: &mut Table,
     host: &Host<'ivm>,
-    task_handler: &mut SingleThreadedTaskHandler,
+    task_handler: &mut SingleThreadedTaskHandler<'ivm>,
   ) {
     let start = hooks.now();
     let mut work = vec![];
@@ -307,12 +326,19 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
           break 'main;
         };
 
+        let child_task = self.current_task;
+
+        // set the task before writing back the poll output, as the active pair produced
+        // must be owned by the parent (old) task.
+        self.set_task(old_task);
+
         if let Some(task_poll_output) = task_state.output {
           // return 'true' (done) to TaskControl.poll
-          task_poll_output.write_output(self, true);
+          task_poll_output.write_output(self, Some(task_handler.finish_task(child_task)));
+          //debug_assert!(self.active_fast.is_empty() &&
+          // self.active_slow.is_empty());
         }
 
-        self.set_task(old_task);
         task_state = old_state;
         continue 'main;
       }
@@ -321,7 +347,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
           if *current_budget == 0 {
             if let Some(task_poll_output) = task_state.output {
               // return 'false' (not done) to TaskControl.poll
-              task_poll_output.write_output(self, false);
+              task_poll_output.write_output(self, None);
             }
 
             let (old_task, old_state) = task_stack.pop().unwrap();

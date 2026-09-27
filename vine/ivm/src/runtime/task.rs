@@ -1,6 +1,8 @@
+use std::{collections::HashMap, debug_assert, println};
+
 use crate::{
   host::ext::ExtTyRegister,
-  runtime::{ext::ExtTyCastStatic, port::Port, word::Word},
+  runtime::{Runtime, ext::ExtTyCastStatic, port::Port, wire::Wire, word::Word},
 };
 
 #[derive(Default)]
@@ -36,7 +38,7 @@ impl<'ivm> Tasks<'ivm> {
   }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 pub struct TaskId(usize);
 
 impl TaskId {
@@ -49,14 +51,14 @@ pub struct TaskToken {
 }
 
 impl<'ivm> ExtTyCastStatic<'ivm> for TaskToken {
-  const COPY: bool = false;
+  const COPY: bool = true;
 
   fn into_payload_static(value: Self) -> super::word::Word {
-    Word::from_bits((value.id.0 >> 3) as u64)
+    Word::from_bits((value.id.0 << 3) as u64)
   }
 
   unsafe fn from_payload_static(payload: super::word::Word) -> Self {
-    Self { id: TaskId((payload.bits() as usize) << 3) }
+    Self { id: TaskId((payload.bits() as usize) >> 3) }
   }
 }
 
@@ -64,26 +66,39 @@ impl ExtTyRegister<'_> for TaskToken {
   type With<'x> = TaskToken;
 }
 
-pub trait TaskHandler {
-  fn new_task(&mut self) -> TaskId;
+pub trait TaskHandler<'ivm> {
+  fn new_task(&mut self, output_wire: Wire<'ivm>) -> TaskId;
+  fn finish_task(&mut self, id: TaskId) -> Wire<'ivm>;
 }
 
-pub struct SingleThreadedTaskHandler {
+pub struct SingleThreadedTaskHandler<'ivm> {
+  // only incrementing, doesn't decrese when a task finishes
   task_count: usize,
+  output_wires: HashMap<TaskId, Wire<'ivm>>,
 }
 
-impl SingleThreadedTaskHandler {
+impl<'ivm> SingleThreadedTaskHandler<'ivm> {
   pub fn new(task_count: usize) -> Self {
-    Self { task_count }
+    Self { task_count, output_wires: HashMap::new() }
   }
 }
 
-impl TaskHandler for SingleThreadedTaskHandler {
-  fn new_task(&mut self) -> TaskId {
+impl<'ivm> TaskHandler<'ivm> for SingleThreadedTaskHandler<'ivm> {
+  fn new_task(&mut self, output_wire: Wire<'ivm>) -> TaskId {
     let index = self.task_count;
+    let id = TaskId(index);
 
     self.task_count += 1;
+    let no_prev_same_id = self.output_wires.insert(id, output_wire).is_none();
+    debug_assert!(no_prev_same_id);
 
-    TaskId(index)
+    id
+  }
+
+  fn finish_task(&mut self, id: TaskId) -> Wire<'ivm> {
+    println!("id={:?}, {:?}", id, self.output_wires);
+    let task_output = self.output_wires.remove(&id).unwrap();
+
+    task_output
   }
 }

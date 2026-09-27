@@ -4,7 +4,7 @@ use std::{
   io::{self, ErrorKind, Read, Write},
   marker::PhantomData,
   mem::transmute,
-  todo,
+  panic, println,
 };
 
 use ivy::{name::Table, text::parser::Parser};
@@ -50,14 +50,24 @@ pub fn all<'ivm, R: Read, W: Write>(
 }
 
 pub(crate) struct TaskPollOutput<'ivm> {
-  wire: Wire<'ivm>,
+  task_wire: Wire<'ivm>,
+  poll_wire: Wire<'ivm>,
   encoder: Box<dyn Fn(&mut Runtime<'ivm, '_>, bool) -> ExtVal<'ivm> + Send + Sync + 'ivm>,
 }
 
 impl<'ivm> TaskPollOutput<'ivm> {
-  pub fn write_output(self, rt: &mut Runtime<'ivm, '_>, value: bool) {
-    let output_val = (self.encoder)(rt, value);
-    rt.link_wire(self.wire, Port::new_ext_val(output_val));
+  pub fn write_output(self, rt: &mut Runtime<'ivm, '_>, output: Option<Wire<'ivm>>) {
+    let is_done = if let Some(task_output) = output {
+      //rt.link_wire_wire(task_output, self.task_wire);
+
+      true
+    } else {
+      false
+    };
+
+    println!("le link wire {}", is_done);
+    let poll_output = (self.encoder)(rt, is_done);
+    rt.link_wire(self.poll_wire, Port::new_ext_val(poll_output));
   }
 }
 
@@ -137,23 +147,42 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         rt.link(Port::new_graft(graft.graft()), boundary.0);
       }
     }),
+    ExtFn("ivm:ext:inspect", move |value: ExtVal| {
+      let ty_id = value.ty_id();
+      println!("{:?}", ty_id);
+    }),
+    ExtFn("debug:print", move |_rt: &mut Runtime<'ivm, '_>, string: String| {
+      println!("{}", string);
+    }),
+    ExtFn(
+      "ivm:wire:inspect",
+      move |_rt: &mut Runtime<'ivm, '_>, _val: ExtVal<'ivm>, [wire]: [Wire<'ivm>; 1]| {
+        println!(
+          "INSPECTING WIRE: {:?}\n\tTarget: {:?}",
+          wire.addr(),
+          wire.load_target().map(|port| port)
+        );
+      },
+    ),
     ExtFn("ivm:task:spawn", |host: &mut Host<'ivm>, table: &mut Table| {
       let output_encoder = <TaskToken as ExtOutput<'ivm, FromRegister>>::register(host, table);
 
       move |rt: &mut Runtime<'ivm, '_>,
             (graft, input): (GraftHandle<'ivm>, ExtVal<'ivm>),
-            [task_output, spawn_output]: [Wire<'ivm>; 2]| {
+            [spawn_output]: [Wire<'ivm>; 1]| {
+        // This clones the output encoder for every call of the ExtFn, so I might
+        // register it somewhere else instead (I just have to figure out some
+        // lifetime stuff I think)
         let output_encoder = Box::new(output_encoder.clone());
 
+        let boundary = unsafe { rt.new_node(Tag::Comb, 0) };
+
         rt.traps.host_fn(move |_, _, task_handler| {
-          let new_task = task_handler.new_task();
+          let new_task = task_handler.new_task(boundary.2);
+          println!("spawn, we got task id {:?}", new_task);
           move |rt| {
             rt.in_task(new_task, |rt| {
-              let boundary = unsafe { rt.new_node(Tag::Comb, 0) };
-
               rt.link_wire(boundary.1, Port::new_ext_val(input));
-              rt.link_wire_wire(boundary.2, task_output);
-
               rt.link(boundary.0, Port::new_graft(graft.graft()));
             });
 
@@ -169,24 +198,25 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
 
       move |rt: &mut Runtime<'ivm, '_>,
             (task, budget): (TaskToken, u32),
-            [output]: [Wire<'ivm>; 1]| {
+            [poll_output, task_output]: [Wire<'ivm>; 2]| {
         // This clones the output encoder for every call of the ExtFn, so I might
         // register it somewhere else instead (I just have to figure out some
         // lifetime stuff I think)
         let output_encoder = Box::new(output_encoder.clone());
 
+        println!("poll, we're polling task id {:?}", task);
+
         debug_assert!(rt.next_task.is_none());
         rt.next_task = Some((
           task.id,
           budget as usize,
-          Some(TaskPollOutput { wire: output, encoder: output_encoder }),
+          Some(TaskPollOutput {
+            poll_wire: poll_output,
+            task_wire: task_output,
+            encoder: output_encoder,
+          }),
         ));
       }
-    }),
-    ExtFn("ivm:task:drop", move |_rt: &mut Runtime<'ivm, '_>, _task: TaskToken| {
-      todo!("drop task");
-      #[allow(unreachable_code)]
-      Ok(())
     }),
   )
 }

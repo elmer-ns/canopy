@@ -1,0 +1,37 @@
+iv:main {
+  ^ = ivm:x(0 1)
+  ivm:graft[:add_one::main] = ivm:x(ivm:x(0 1) ivm:eraser)
+}
+
+:root::util::erase {
+  ^ = ivm:x(ivm:graft[:root::util::eraser] ivm:eraser)
+  ivm:eraser = ivm:eraser
+}
+
+:add_one::main {
+  ^ = ivm:x(ivm:x(0 0) ivm:eraser)
+  ivm:graft[:add_one::add_one] = ivm:x(ivm:n32 1)
+  ivm:graft[:root::util::erase::drop] = ivm:x(1 ivm:eraser)
+  ivm:eraser = ivm:eraser
+}
+
+:root::util::erase::drop {
+  ^ = ivm:x(0 ivm:eraser)
+  ivm:graft[:root::util::erase] = ivm:x(0 ivm:eraser)
+}
+
+:root::util::eraser {
+  ^ = ivm:eraser
+}
+
+:root::numeric::N32::add {
+  ^ = ivm:x(
+    ivm:ext:merge[vi:n32:add](0 1)
+    ivm:x(0 1)
+  )
+}
+
+:add_one::add_one {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::numeric::N32::add] = ivm:x(0 ivm:x(ivm:n32#1 1))
+}
