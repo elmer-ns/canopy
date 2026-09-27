@@ -1,0 +1,35 @@
+
+pub fn main(&io: &IO) {
+  let src =
+    ":add_one::add_one \{\n^ = ivm:x(0 1)\nivm:graft[:root::numeric::N32::add] = ivm:x(0 ivm:x(ivm:n32#1 1))\n}"
+  ;
+
+  let program = parse_ivy(src);
+
+  match program {
+    Ok(program) {
+      io.println("Loaded Program");
+      let graft = program.resolve(":add_one::add_one");
+
+      match graft {
+        Ok(graft) {
+          io.println("Loaded Graft");
+
+          let task = spawn_task[N32, N32](graft, 5);
+
+          let output = loop {
+            task = match task.poll(100) {
+              TaskPoll::Done(output) { break output; }
+              TaskPoll::Remaining(task_) { task_ }
+            }
+            continue;
+          };
+
+          io.println("Back to caller! {output}");
+        }
+        Err(err) { io.println("Error + {err}") }
+      }
+    }
+    Err(err) { io.println("Error: + {err}"); }
+  }
+}

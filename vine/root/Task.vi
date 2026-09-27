@@ -1,0 +1,57 @@
+
+use #root::Ext;
+use #root::util::duplicate;
+
+type TaskToken;
+
+impl : Ext[TaskToken] = safe Ext::identity;
+impl : Drop[TaskToken] {
+  fn drop(f: TaskToken) {
+    safe $ivy { ${f} = vi:ext#1[ivm:task:drop] }
+  }
+}
+
+// NOTE: TaskToken is Fork, only because it is private. It should not be possible to Fork a Task itself.
+impl : Fork[TaskToken] = safe duplicate;
+
+fn .poll_raw(token: TaskToken, budget: N32) -> Option[TaskToken] {
+  let t2 = token as Ext;
+
+  let done: Ext[Bool] = safe $ivy { ${t2} = vi:ext#2[ivm:task:poll](${budget as Ext} ^) };
+
+  let token = if done as Bool { None() } else { Some(token) };
+
+  return token;
+}
+
+pub struct Task[O]({ token: TaskToken, output: O });
+
+// Task is allowed to be dropped, but never forked
+pub impl drop[O; Drop[O]]: Drop[Task[O]] {
+  fn drop(Task[O]({ token, output })) {
+    token.drop();
+    output.drop();
+  }
+}
+
+pub enum? TaskPoll[O] {
+  Done(O),
+  Remaining(Task[O]),
+}
+
+pub fn spawn_task[I, O; Ext[I]](graft: Graft, input: I) -> Task[O] {
+  let p: Ext[(Graft, I)] = (graft, input) as Ext;
+
+  let (token, output): (Ext[TaskToken], O) = safe $ivy { ${p} = vi:ext#2[ivm:task:poll](^0 ^1) };
+
+  return Task({ token: token as TaskToken, output });
+}
+
+pub fn .poll[O](task: Task[O], budget: N32) -> TaskPoll[O] {
+  let Task({ token, output }) = task;
+
+  match token.poll_raw(budget) {
+    None() { return TaskPoll::Done(output); }
+    Some(token) { return TaskPoll::Remaining(Task({ token, output })); }
+  }
+}

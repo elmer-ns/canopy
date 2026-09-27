@@ -17,6 +17,7 @@ pub use #root::{
   Graft,
   IO,
   Program,
+  Task::{Task, TaskPoll, spawn_task},
   data::{Iterator::Iterate as _, List},
   debug::{debug, Show, dbg, dbg_msg},
   ivy::parse_ivy,

@@ -7,6 +7,7 @@ use ivm::{
     Runtime,
     ext::ExtTy,
     port::{Port, Tag},
+    task::SingleThreadedTaskHandler,
     wire::Wire,
   },
 };
@@ -316,14 +317,16 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     }));
     self.rt.link_wire(binds.unwrap(), Port::ERASE);
 
+    let mut task_handler = SingleThreadedTaskHandler::new(1);
+
     let name = self.table.add_path_name(format!(":<repl>:{}", self.line));
     self.rt.graft(self.program.graft(name).unwrap(), Port::new_wire(root));
-    self.rt.normalize((), self.table, self.host);
+    self.rt.normalize((), self.table, self.host, &mut task_handler);
 
     let mut result = Port::new_wire(result);
     let output = self.show(ty, &mut result);
     self.rt.link_wire(destroy, result);
-    self.rt.normalize((), self.table, self.host);
+    self.rt.normalize((), self.table, self.host, &mut task_handler);
 
     if output != "()" {
       println!("{output}");

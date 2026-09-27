@@ -1,0 +1,9 @@
+
+pub fn main(&io: &IO) {
+  let x = 0;
+  let y = add_one(x);
+}
+
+pub fn add_one(input: N32) -> N32 {
+  return input + 1;
+}

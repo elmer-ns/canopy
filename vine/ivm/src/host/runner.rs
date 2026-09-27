@@ -23,6 +23,7 @@ use crate::{
     heap::Heap,
     port::{Port, Tag},
     stats::Stats,
+    task::SingleThreadedTaskHandler,
     wire::Wire,
   },
 };
@@ -68,11 +69,13 @@ impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
     hooks: impl Hooks,
   ) -> (Stats, Flags) {
     if breadth_first {
-      self.runtime.normalize_breadth_first(hooks, self.table, self.host);
+      let mut task_handler = SingleThreadedTaskHandler::new(1);
+      self.runtime.normalize_breadth_first(hooks, self.table, self.host, &mut task_handler);
     } else if workers > 0 {
       self.runtime.normalize_parallel(workers, self.table, self.host)
     } else {
-      self.runtime.normalize(hooks, self.table, self.host);
+      let mut task_handler = SingleThreadedTaskHandler::new(1);
+      self.runtime.normalize(hooks, self.table, self.host, &mut task_handler);
     }
 
     let out = self.runtime.follow(Port::new_wire(self.root));

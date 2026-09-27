@@ -4,20 +4,21 @@ use std::{
   sync::{Condvar, Mutex, OnceLock},
   thread::{self, Thread},
   time::Instant,
+  todo,
 };
 
 use ivy::name::Table;
 
 use crate::{
   host::Host,
-  runtime::{ExternalTrapEffect, InternalTrapEffect, Runtime, port::Port},
+  runtime::{InternalHostTrapFn, Runtime, Trap, port::Port},
 };
 
 impl<'ivm> Runtime<'ivm, '_> {
   pub fn normalize_parallel(&mut self, threads: usize, table: &mut Table, host: &Host<'ivm>) {
     while let Some((a, b)) = self.active_fast.pop() {
       self.interact(a, b);
-      self.handle_traps(table, host);
+      self.handle_traps(table, host, todo!());
     }
 
     let shared = Vec::from_iter((0..threads).map(|_| Shared::default()));
@@ -55,12 +56,16 @@ impl<'ivm> Runtime<'ivm, '_> {
   }
 }
 
+pub enum TrapReturn<'ivm> {
+  Host(Box<InternalHostTrapFn<'ivm>>),
+}
+
 #[derive(Default)]
 struct Msg<'ivm> {
   kind: MsgKind,
   pairs: Pairs<'ivm>,
-  traps: Vec<Box<ExternalTrapEffect<'ivm>>>,
-  trap_returns: Vec<Box<InternalTrapEffect<'ivm>>>,
+  traps: Vec<Trap<'ivm>>,
+  trap_returns: Vec<TrapReturn<'ivm>>,
 }
 
 #[derive(Default)]
@@ -122,8 +127,10 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
       self.shared.condvar.wait_while(msg, |msg| msg.kind != MsgKind::TrapReturn).unwrap();
     debug_assert!(msg.traps.is_empty());
 
-    for internal in msg.trap_returns.drain(..) {
-      (internal)(&mut self.ivm)
+    for t_return in msg.trap_returns.drain(..) {
+      match t_return {
+        TrapReturn::Host(internal) => (internal)(&mut self.ivm),
+      }
     }
   }
 
@@ -229,9 +236,16 @@ impl<'ivm, 'ext> Dispatch<'ivm, 'ext, '_> {
           debug_assert!(msg.trap_returns.is_empty());
 
           let mut traps = mem::take(&mut msg.traps);
-          for external in traps.drain(..) {
-            let internal = (external)(table, host);
-            msg.trap_returns.push(internal);
+          for trap in traps.drain(..) {
+            match trap {
+              Trap::Host(external) => {
+                let internal = (external)(table, host, todo!());
+                msg.trap_returns.push(TrapReturn::Host(internal));
+              }
+              _ => {
+                todo!()
+              }
+            }
           }
           msg.traps = traps;
 
