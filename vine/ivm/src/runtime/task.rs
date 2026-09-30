@@ -2,7 +2,7 @@ use std::{collections::HashMap, debug_assert, println};
 
 use crate::{
   host::ext::ExtTyRegister,
-  runtime::{Runtime, ext::ExtTyCastStatic, port::Port, wire::Wire, word::Word},
+  runtime::{ext::ExtTyCastStatic, port::Port, wire::Wire, word::Word},
 };
 
 #[derive(Default)]
@@ -68,7 +68,7 @@ impl ExtTyRegister<'_> for TaskToken {
 
 pub trait TaskHandler<'ivm> {
   fn new_task(&mut self, output_wire: Wire<'ivm>) -> TaskId;
-  fn finish_task(&mut self, id: TaskId) -> Wire<'ivm>;
+  fn finish_task(&mut self, id: TaskId) -> Option<Wire<'ivm>>;
 }
 
 pub struct SingleThreadedTaskHandler<'ivm> {
@@ -95,10 +95,8 @@ impl<'ivm> TaskHandler<'ivm> for SingleThreadedTaskHandler<'ivm> {
     id
   }
 
-  fn finish_task(&mut self, id: TaskId) -> Wire<'ivm> {
+  fn finish_task(&mut self, id: TaskId) -> Option<Wire<'ivm>> {
     println!("id={:?}, {:?}", id, self.output_wires);
-    let task_output = self.output_wires.remove(&id).unwrap();
-
-    task_output
+    self.output_wires.remove(&id)
   }
 }

@@ -25,6 +25,7 @@ pub fn main(&io: &IO) {
             task = match task.poll(1) {
               TaskPoll::Done(output) { break output; }
               TaskPoll::Remaining(task_) { task_ }
+              TaskPoll::Error() { break 0; }
             }
             continue;
           };

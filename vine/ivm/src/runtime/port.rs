@@ -241,6 +241,7 @@ impl<'ivm> Debug for Port<'ivm> {
 }
 
 /// Semantically analogous to `&'a Port<'ivm>`.
+#[derive(Debug)]
 pub struct PortRef<'a, 'ivm>(Port<'ivm>, PhantomData<&'a ()>);
 
 impl<'a, 'ivm> PortRef<'a, 'ivm> {
