@@ -1,6 +1,4 @@
 
-use #root::Ext;
-
 pub fn main(&io: &IO) {
   let src =
     "iv:main \{\n  ^ = ivm:x(0 1)\n  ivm:graft[:add_one::main] = ivm:x(ivm:x(0 1) ivm:eraser)\n}\n\n:root::util::erase \{\n  ^ = ivm:x(ivm:graft[:root::util::eraser] ivm:eraser)\n  ivm:eraser = ivm:eraser\n}\n\n:add_one::main \{\n  ^ = ivm:x(ivm:x(0 0) ivm:eraser)\n  ivm:graft[:add_one::add_one] = ivm:x(ivm:n32 1)\n  ivm:graft[:root::util::erase::drop] = ivm:x(1 ivm:eraser)\n  ivm:eraser = ivm:eraser\n}\n\n:root::util::erase::drop \{\n  ^ = ivm:x(0 ivm:eraser)\n  ivm:graft[:root::util::erase] = ivm:x(0 ivm:eraser)\n}\n\n:root::util::eraser \{\n  ^ = ivm:eraser\n}\n\n:root::numeric::N32::add \{\n  ^ = ivm:x(\n    ivm:ext:merge[vi:n32:add](0 1)\n    ivm:x(0 1)\n  )\n}\n\n:add_one::add_one \{\n  ^ = ivm:x(0 1)\n  ivm:graft[:root::numeric::N32::add] = ivm:x(0 ivm:x(ivm:n32#1 1))\n}\n"
@@ -17,12 +15,12 @@ pub fn main(&io: &IO) {
         Ok(graft) {
           io.println("Loaded Graft");
 
-          let task = spawn_task[N32, N32](graft, 5);
+          let task = spawn_task[N32, N32](graft, 66);
           io.println("Spawned task");
 
           let result = loop {
             io.println("poll");
-            task = match task.poll(1) {
+            task = match task.poll(3) {
               TaskPoll::Done(output) { break output; }
               TaskPoll::Remaining(task_) { task_ }
               TaskPoll::Error() { break 0; }

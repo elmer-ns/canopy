@@ -62,27 +62,11 @@ pub(crate) struct TaskPollOutput<'ivm> {
 
 impl<'ivm> TaskPollOutput<'ivm> {
   pub fn write_output(self, rt: &mut Runtime<'ivm, '_>, output: Option<ExtVal<'ivm>>) {
-    match &output {
-      Some(_) => println!("POLL: DONE"),
-      None => println!("POLL: NOT_DONE | Returning {:?}", self.task),
-    }
-
     let output = output.ok_or(self.task);
-
-    println!(
-      "POLL | Finished polling task {:?}, returned to task {:?}",
-      self.task.id, rt.current_task
-    );
-
-    println!("POLL | Writing value {:?}", output);
 
     let val = (self.encoder)(rt, output);
 
-    println!("POLL | Writing ExtVal {:?}", val);
-
     let p = Port::new_ext_val(val);
-
-    println!("POLL | Connecting {:?} to {:?}", self.output_wire, p);
 
     rt.link_wire(self.output_wire, p);
   }
@@ -130,8 +114,6 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
       move |rt: &mut Runtime<'ivm, '_>,
             (program, entry): (ProgramHandle<'ivm>, String),
             [output]: [Wire<'ivm>; 1]| {
-        eprintln!("Resolving graft");
-
         // This clones the output encoder for every call of the ExtFn, so I might
         // register it somewhere else instead (I just have to figure out some
         // lifetime stuff I think)
@@ -154,8 +136,6 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
       move |rt: &mut Runtime<'ivm, '_>,
             graft: GraftHandle<'ivm>,
             [input, output]: [Wire<'ivm>; 2]| {
-        eprintln!("Grafting graft");
-
         let boundary = unsafe { rt.new_node(Tag::Comb, 0) };
 
         rt.link_wire_wire(boundary.1, input);
@@ -164,24 +144,9 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         rt.link(Port::new_graft(graft.graft()), boundary.0);
       }
     }),
-    ExtFn("ivm:ext:inspect", move |value: ExtVal| {
-      let ty_id = value.ty_id();
-      println!("{:?}", ty_id);
-    }),
     ExtFn("debug:print", move |_rt: &mut Runtime<'ivm, '_>, string: String| {
       println!("{}", string);
     }),
-    ExtFn(
-      "ivm:wire:inspect",
-      move |rt: &mut Runtime<'ivm, '_>, _val: ExtVal<'ivm>, [wire]: [Wire<'ivm>; 1]| {
-        println!(
-          "INSPECTING WIRE: {:?}\n\tTarget: {:?}\n\tFollow: {:?}",
-          wire.addr(),
-          wire.load_target().map(|port| port),
-          rt.follow_ref(&Port::new_wire(wire)),
-        );
-      },
-    ),
     ExtFn("ivm:task:spawn", |host: &mut Host<'ivm>, table: &mut Table| {
       let output_encoder = <TaskToken as ExtOutput<'ivm, FromRegister>>::register(host, table);
 
@@ -197,7 +162,6 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
 
         rt.traps.host_fn(move |_, _, task_handler| {
           let new_task = task_handler.new_task(boundary.2);
-          println!("spawn, we got task id {:?}", new_task);
           move |rt| {
             rt.in_task(new_task, |rt| {
               rt.link_wire(boundary.1, Port::new_ext_val(input));
@@ -226,28 +190,13 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         // register it somewhere else instead (I just have to figure out some
         // lifetime stuff I think)
         let output_encoder = Box::new(output_encoder.clone());
-        let int_encoder = Box::new(int_encoder.clone());
-
-        println!("poll, we're polling task id {:?} with budget {}", task, budget);
-
-        let tpo = TaskPollOutput { task, output_wire: output, encoder: output_encoder };
-
-        //let i = (int_encoder)(rt, 67000);
-        //tpo.write_output(rt, Some(i));
 
         debug_assert!(rt.next_task.is_none());
-        rt.next_task = Some((task.id, budget as usize, Some(tpo)));
-
-        /*let int = (int_encoder)(rt, 67);
-        let val = (output_encoder)(rt, Ok(int));
-
-        println!("POLL | Writing {:?}", val);
-
-        let p = Port::new_ext_val(val);
-
-        println!("POLL | Connecting {:?} to {:?}", output, p);
-
-        rt.link_wire(output, p);*/
+        rt.next_task = Some((
+          task.id,
+          budget as usize,
+          Some(TaskPollOutput { task, output_wire: output, encoder: output_encoder }),
+        ));
       }
     }),
   )

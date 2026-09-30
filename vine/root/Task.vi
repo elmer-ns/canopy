@@ -1,17 +1,5 @@
 
-use #root::Ext;
-use #root::util::{duplicate, erase};
-use #root::IO;
-
-fn p(s: String) {
-  safe $ivy { ${s as Ext} = vi:ext#1[debug:print] };
-}
-
-pub fn main(&io: &IO) {
-  let task: Task[N32] = safe $ivy { ${3} = vi:ext#2[some:bullshit](^) };
-
-  task.poll(100);
-}
+use #root::util::erase;
 
 type TaskToken;
 
@@ -44,17 +32,9 @@ pub fn .poll[O; Ext[O]](task: Task[O], budget: N32) -> TaskPoll[O] {
     ${token as Ext} = vi:ext#2[ivm:task:poll](${budget as Ext} ^)
   };
 
-  p("ok/err?");
-
   let result = match output as Result[Ext[O], TaskToken] {
-    Ok(output) {
-      p("Match: ok");
-      TaskPoll::Done(output as O)
-    }
-    Err(token) {
-      p("Match: err");
-      TaskPoll::Remaining(Task({ token }))
-    }
+    Ok(output) { TaskPoll::Done(output as O) }
+    Err(token) { TaskPoll::Remaining(Task({ token })) }
   };
 
   result
