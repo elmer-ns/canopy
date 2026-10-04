@@ -11,20 +11,15 @@ use ivy::name::Table;
 
 use crate::{
   host::Host,
-  runtime::{InternalHostTrapFn, Runtime, Trap, Traps, port::Port},
+  runtime::{InternalHostTrapFn, Runtime, Trap, port::Port},
 };
 
 impl<'ivm> Runtime<'ivm, '_> {
   pub fn normalize_parallel(&mut self, threads: usize, table: &mut Table, host: &Host<'ivm>) {
-    let mut traps = Traps::new();
-
     while let Some((a, b)) = self.active_fast.pop() {
       self.interact(a, b);
-      self.handle_traps(&mut traps, table, host, todo!());
+      self.handle_traps(table, host, todo!());
     }
-
-    debug_assert!(traps.is_empty());
-    drop(traps);
 
     let shared = Vec::from_iter((0..threads).map(|_| Shared::default()));
     let start = Instant::now();
@@ -109,14 +104,14 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
     self.shared.ivm_return.set(self.ivm).ok().unwrap();
   }
 
-  fn interact(&mut self, a: Port<'ivm>, b: Port<'ivm>, traps: &mut Traps<'ivm>) {
-    debug_assert!(traps.trap_queue().is_empty());
+  fn interact(&mut self, a: Port<'ivm>, b: Port<'ivm>) {
+    debug_assert!(self.ivm.traps.is_empty());
     self.ivm.interact(a, b);
-    self.handle_traps(traps);
+    self.handle_traps();
   }
 
-  fn handle_traps(&mut self, traps: &mut Traps<'ivm>) {
-    if traps.trap_queue().is_empty() {
+  fn handle_traps(&mut self) {
+    if self.ivm.traps.trap_queue().is_empty() {
       return;
     }
 
@@ -125,7 +120,7 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
     debug_assert!(msg.traps.is_empty());
 
     msg.kind = MsgKind::Trap;
-    mem::swap(&mut msg.traps, &mut traps.trap_queue_mut());
+    mem::swap(&mut msg.traps, &mut self.ivm.traps.trap_queue_mut());
 
     self.dispatch.unpark();
     let mut msg =
@@ -140,18 +135,16 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
   }
 
   fn work(&mut self) {
-    let mut traps = Traps::new();
-
     'work: loop {
       let mut watermark = self.ivm.active_slow.len();
       let start = Instant::now();
       for _ in 0..ERA_LENGTH {
         while let Some((a, b)) = self.ivm.active_fast.pop() {
-          self.interact(a, b, &mut traps);
+          self.interact(a, b);
         }
         if let Some((a, b)) = self.ivm.active_slow.pop() {
           watermark = watermark.min(self.ivm.active_slow.len());
-          self.interact(a, b, &mut traps);
+          self.interact(a, b);
         } else {
           self.ivm.stats.time_total += start.elapsed();
 
@@ -195,7 +188,6 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
           self.dispatch.unpark();
         }
       }
-      debug_assert!(traps.is_empty());
     }
   }
 }
