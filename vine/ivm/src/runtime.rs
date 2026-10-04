@@ -1,7 +1,7 @@
 #![warn(clippy::std_instead_of_core)]
 
 use core::mem;
-use std::{debug_assert, panic, println, time::Instant};
+use std::{debug_assert, panic, time::Instant};
 
 mod parallel;
 
@@ -77,8 +77,8 @@ impl<'ivm> Traps<'ivm> {
       .push(Trap::Host(Box::new(|table, host, handler| Box::new(f(table, host, handler)))));
   }
 
-  fn pop(&mut self) -> Option<Trap<'ivm>> {
-    self.trap_queue.pop()
+  fn drain(&mut self) -> impl Iterator<Item = Trap<'ivm>> {
+    self.trap_queue.drain(..)
   }
 
   pub fn trap_queue_mut(&mut self) -> &mut Vec<Trap<'ivm>> {
@@ -87,6 +87,10 @@ impl<'ivm> Traps<'ivm> {
 
   pub fn trap_queue(&self) -> &[Trap<'ivm>] {
     &self.trap_queue
+  }
+
+  pub fn is_empty(&self) -> bool {
+    self.trap_queue.is_empty()
   }
 }
 
@@ -116,18 +120,17 @@ pub struct Runtime<'ivm, 'ext> {
 
   /// Used by [`IVM::execute`].
   pub(crate) registers: Vec<Option<Port<'ivm>>>,
-
-  pub(crate) traps: Traps<'ivm>,
 }
 
 impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   fn handle_traps(
     &mut self,
+    traps: &mut Traps<'ivm>,
     table: &mut Table,
     host: &Host<'ivm>,
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
   ) {
-    while let Some(trap) = self.traps.pop() {
+    for trap in traps.drain() {
       match trap {
         Trap::Host(external) => {
           let internal = (external)(table, host, task_handler);
@@ -160,7 +163,6 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
       stats: Stats::default(),
       flags: Flags::default(),
-      traps: Traps::new(),
     }
   }
 
@@ -216,6 +218,8 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   ) {
     let start = hooks.now();
 
+    let mut traps = Traps::new();
+
     let mut task_stack: Vec<(TaskId, TaskExeState)> = Vec::new();
     let mut task_state = TaskExeState { budget: None, output: None };
 
@@ -250,7 +254,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
           continue 'main;
         }
 
-        self.handle_traps(table, host, task_handler);
+        self.handle_traps(&mut traps, table, host, task_handler);
       }
 
       if !self.active_slow.is_empty() {
@@ -282,7 +286,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
           continue 'main;
         }
 
-        self.handle_traps(table, host, task_handler);
+        self.handle_traps(&mut traps, table, host, task_handler);
       } else {
         let Some((old_task, old_state)) = task_stack.pop() else {
           break 'main;
@@ -305,6 +309,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     }
 
     hooks.end(&start, &mut self.stats);
+    debug_assert!(traps.is_empty());
   }
 
   /// Normalize all nets in breadth-first traversal.
@@ -320,6 +325,8 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   ) {
     let start = hooks.now();
     let mut work = vec![];
+
+    let mut traps = Traps::new();
 
     let mut task_stack: Vec<(TaskId, TaskExeState<'ivm>)> = Vec::new();
     let mut task_state = TaskExeState { budget: None, output: None };
@@ -378,12 +385,13 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
           continue 'main;
         }
 
-        self.handle_traps(table, host, task_handler);
+        self.handle_traps(&mut traps, table, host, task_handler);
       }
       self.stats.depth += 1;
     }
 
     hooks.end(&start, &mut self.stats);
+    debug_assert!(traps.is_empty());
   }
 }
 
