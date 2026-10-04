@@ -19,8 +19,8 @@ use clap::{
 };
 
 use ivm::{
-  host::{Host, IVM},
-  runtime::heap::Heap,
+  host::{Host, IVM, runner::RegisterFunctions},
+  runtime::{heap::Heap, task::SingleThreadedTaskHandler},
 };
 use ivy::{
   name::{FromTable, NameId, Table},
@@ -456,6 +456,10 @@ impl VineReplCommand {
     let mut ivm = IVM::new();
     let mut host = Host::new(&mut ivm);
 
+    let register_functions = RegisterFunctions::new(&mut host, table);
+    let mut task_handler =
+      SingleThreadedTaskHandler::new(1, register_functions.register_poll_output);
+
     use ivm::host::ext::common;
     host.register(table, (common::all(&self.args, io::stdin, io::stdout), repl::extrinsics()));
 
@@ -474,7 +478,7 @@ impl VineReplCommand {
     loop {
       println!();
       if repl.options.show_scope {
-        repl.print_scope();
+        repl.print_scope(&mut task_handler);
       }
       match rl.readline("> ") {
         Ok(line) => {
@@ -483,7 +487,7 @@ impl VineReplCommand {
           }
           _ = rl.add_history_entry(&line);
           let checkpoint = repl.compiler.checkpoint();
-          if repl.exec(&line).is_err() {
+          if repl.exec(&line, &mut task_handler).is_err() {
             repl.compiler.diags.warnings.clear();
             print_diags(repl.compiler);
             repl.compiler.revert(&checkpoint);

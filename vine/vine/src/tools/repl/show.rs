@@ -33,13 +33,23 @@ use crate::{
 use super::Repl;
 
 impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
-  pub fn show(&mut self, ty: Type, port: &mut Port<'ivm>) -> String {
-    let (new_port, string) = self._show(ty, replace(port, Port::ERASE));
+  pub fn show(
+    &mut self,
+    ty: Type,
+    port: &mut Port<'ivm>,
+    task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+  ) -> String {
+    let (new_port, string) = self._show(ty, replace(port, Port::ERASE), task_handler);
     *port = new_port;
     string.unwrap_or_else(|| format!("<{}>", self.types.show(&self.compiler.chart, ty)))
   }
 
-  fn _show(&mut self, ty: Type, port: Port<'ivm>) -> (Port<'ivm>, Option<String>) {
+  fn _show(
+    &mut self,
+    ty: Type,
+    port: Port<'ivm>,
+    task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+  ) -> (Port<'ivm>, Option<String>) {
     let (Some(show), Some(repl_show)) =
       (self.compiler.chart.builtins.show, self.compiler.chart.builtins.repl_show)
     else {
@@ -109,9 +119,7 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     let slot_ext_ty = self.host.get_ext_ty().unwrap();
     self.rt.link_wire(slot_, Port::new_ext_val(slot_ext_ty.wrap_static(Boxed::new(slot.clone()))));
 
-    let mut task_handler = SingleThreadedTaskHandler::new(1);
-
-    self.rt.normalize((), self.table, self.host, &mut task_handler);
+    self.rt.normalize((), self.table, self.host, task_handler);
 
     let string = slot.0.lock().unwrap().take();
 

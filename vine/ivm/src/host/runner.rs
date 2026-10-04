@@ -13,20 +13,39 @@ use vine_util::register::Register;
 use crate::{
   host::{
     Host,
-    ext::common::{self, IO},
+    ext::{
+      ExtOutput, FromRegister,
+      common::{self, IO},
+    },
   },
   program::Program,
   runtime::{
     Hooks, Runtime,
-    ext::ExtTy,
+    ext::{ExtTy, ExtVal},
     flags::Flags,
     heap::Heap,
     port::{Port, Tag},
     stats::Stats,
-    task::SingleThreadedTaskHandler,
+    task::{SingleThreadedTaskHandler, TaskToken},
     wire::Wire,
   },
 };
+
+pub struct RegisterFunctions<'ivm> {
+  pub register_poll_output:
+    Box<dyn Fn(&mut Runtime<'ivm, '_>, Result<ExtVal<'ivm>, TaskToken>) -> ExtVal<'ivm> + 'ivm>,
+}
+
+impl<'ivm> RegisterFunctions<'ivm> {
+  pub fn new(host: &mut Host<'ivm>, table: &mut Table) -> Self {
+    Self {
+      register_poll_output: Box::new(<Result<ExtVal<'ivm>, TaskToken> as ExtOutput<
+        'ivm,
+        Result<(), FromRegister>,
+      >>::register(host, table)),
+    }
+  }
+}
 
 pub struct Runner<'ivm, 'ext, 'tab> {
   io: ExtTy<'ivm, IO>,
@@ -35,6 +54,8 @@ pub struct Runner<'ivm, 'ext, 'tab> {
 
   table: &'tab mut Table,
   host: &'ext Host<'ivm>,
+
+  register_functions: RegisterFunctions<'ivm>,
 }
 
 impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
@@ -46,6 +67,8 @@ impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
     nets: &HashMap<NameId, FlatNet>,
   ) -> Self {
     let io = host.register_ext_ty::<IO>();
+
+    let register_functions = RegisterFunctions::new(host, table);
 
     host.register(table, extrinsics);
 
@@ -59,7 +82,7 @@ impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
     runtime.link_wire(node.1, Port::new_ext_val(io.wrap_static(IO)));
     runtime.link(Port::new_graft(main), node.0);
 
-    Self { io, root: node.2, runtime, table, host }
+    Self { io, root: node.2, runtime, table, host, register_functions }
   }
 
   pub fn normalize(
@@ -69,12 +92,14 @@ impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
     hooks: impl Hooks,
   ) -> (Stats, Flags) {
     if breadth_first {
-      let mut task_handler = SingleThreadedTaskHandler::new(1);
+      let mut task_handler =
+        SingleThreadedTaskHandler::new(1, self.register_functions.register_poll_output);
       self.runtime.normalize_breadth_first(hooks, self.table, self.host, &mut task_handler);
     } else if workers > 0 {
       self.runtime.normalize_parallel(workers, self.table, self.host)
     } else {
-      let mut task_handler = SingleThreadedTaskHandler::new(1);
+      let mut task_handler =
+        SingleThreadedTaskHandler::new(1, self.register_functions.register_poll_output);
       self.runtime.normalize(hooks, self.table, self.host, &mut task_handler);
     }
 

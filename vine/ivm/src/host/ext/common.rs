@@ -48,29 +48,6 @@ pub fn all<'ivm, R: Read, W: Write>(
   )
 }
 
-pub(crate) struct TaskPollOutput<'ivm> {
-  task: TaskToken,
-  output_wire: Wire<'ivm>,
-  encoder: Box<
-    dyn Fn(&mut Runtime<'ivm, '_>, Result<ExtVal<'ivm>, TaskToken>) -> ExtVal<'ivm>
-      + Send
-      + Sync
-      + 'ivm,
-  >,
-}
-
-impl<'ivm> TaskPollOutput<'ivm> {
-  pub fn write_output(self, rt: &mut Runtime<'ivm, '_>, output: Option<ExtVal<'ivm>>) {
-    let output = output.ok_or(self.task);
-
-    let val = (self.encoder)(rt, output);
-
-    let p = Port::new_ext_val(val);
-
-    rt.link_wire(self.output_wire, p);
-  }
-}
-
 /// NOTE: RENAME! (Or split up into appropriately named groups)
 pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
   (
@@ -177,30 +154,17 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         });
       }
     }),
-    ExtFn("ivm:task:poll", |host: &mut Host<'ivm>, table: &mut Table| {
-      let output_encoder = <Result<ExtVal<'ivm>, TaskToken> as ExtOutput<
-        'ivm,
-        Result<(), FromRegister>,
-      >>::register(host, table);
+    ExtFn(
+      "ivm:task:poll",
+      |rt: &mut Runtime<'ivm, '_>, (task, budget): (TaskToken, u32), [output]: [Wire<'ivm>; 1]| {
+        let current_task = rt.current_task;
 
-      move |rt: &mut Runtime<'ivm, '_>,
-            (task, budget): (TaskToken, u32),
-            [output]: [Wire<'ivm>; 1]| {
-        // This clones the output encoder for every call of the ExtFn, so I might
-        // register it somewhere else instead (I just have to figure out some
-        // lifetime stuff I think)
-        let output_encoder = Box::new(output_encoder.clone());
-
-        //println!("poll {:?}", task.id);
-
-        debug_assert!(rt.next_task.is_none());
-        rt.next_task = Some((
-          task.id,
-          budget as usize,
-          Some(TaskPollOutput { task, output_wire: output, encoder: output_encoder }),
-        ));
-      }
-    }),
+        rt.traps.host_fn(move |_, _, task_handler| {
+          task_handler.poll(current_task, task.id, budget as usize, output);
+          |_| {}
+        });
+      },
+    ),
   )
 }
 
