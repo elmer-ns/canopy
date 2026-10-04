@@ -247,14 +247,14 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
         let (a, b) = self.active_fast.pop().unwrap();
         self.interact(a, b);
 
-        self.handle_traps(&mut traps, table, host, task_handler);
-
         if let Some((next_task, next_budget, next_output)) = self.next_task.take() {
           task_stack.push((self.current_task, task_state));
           self.set_task(next_task);
           task_state = TaskExeState { budget: Some(next_budget), output: next_output };
           continue 'main;
         }
+
+        self.handle_traps(&mut traps, table, host, task_handler);
       }
 
       if !self.active_slow.is_empty() {
@@ -279,14 +279,14 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
         self.interact(a, b);
 
-        self.handle_traps(&mut traps, table, host, task_handler);
-
         if let Some((next_task, next_budget, next_output)) = self.next_task.take() {
           task_stack.push((self.current_task, task_state));
           self.set_task(next_task);
           task_state = TaskExeState { budget: Some(next_budget), output: next_output };
           continue 'main;
         }
+
+        self.handle_traps(&mut traps, table, host, task_handler);
       } else {
         let Some((old_task, old_state)) = task_stack.pop() else {
           break 'main;
