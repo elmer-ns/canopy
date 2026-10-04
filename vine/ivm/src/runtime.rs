@@ -348,22 +348,25 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
         task_state = old_state;
         continue 'main;
       }
-      while let Some((a, b)) = work.pop() {
+      while !work.is_empty() {
         if let Some(current_budget) = &mut task_state.budget {
           if *current_budget == 0 {
+            self.active_slow.append(&mut work);
+            let (old_task, old_state) = task_stack.pop().unwrap();
+            self.set_task(old_task);
+
             if let Some(task_poll_output) = task_state.output {
               // return TaskToken (not done) to TaskControl.poll
               task_poll_output.write_output(self, None);
             }
 
-            let (old_task, old_state) = task_stack.pop().unwrap();
-            mem::swap(&mut work, &mut self.active_slow);
-            self.set_task(old_task);
             task_state = old_state;
             continue 'main;
           }
           *current_budget -= 1;
         }
+
+        let (a, b) = work.pop().unwrap();
 
         self.interact(a, b);
 
