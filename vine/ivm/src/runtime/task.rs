@@ -68,18 +68,24 @@ impl ExtTyRegister<'_> for TaskToken {
 
 pub trait TaskHandler<'ivm> {
   fn new_task(&mut self, output_wire: Wire<'ivm>) -> TaskId;
+  fn poll(&mut self, task: TaskId, budget: usize);
   fn finish_task(&mut self, id: TaskId) -> Option<Wire<'ivm>>;
+}
+
+struct SingleThrededTaskState<'ivm> {
+  output_wire: Option<Wire<'ivm>>,
 }
 
 pub struct SingleThreadedTaskHandler<'ivm> {
   // only incrementing, doesn't decrese when a task finishes
   task_count: usize,
-  output_wires: HashMap<TaskId, Wire<'ivm>>,
+
+  tasks: HashMap<TaskId, SingleThrededTaskState<'ivm>>,
 }
 
 impl<'ivm> SingleThreadedTaskHandler<'ivm> {
   pub fn new(task_count: usize) -> Self {
-    Self { task_count, output_wires: HashMap::new() }
+    Self { task_count, tasks: HashMap::new() }
   }
 }
 
@@ -89,13 +95,19 @@ impl<'ivm> TaskHandler<'ivm> for SingleThreadedTaskHandler<'ivm> {
     let id = TaskId(index);
 
     self.task_count += 1;
-    let no_prev_same_id = self.output_wires.insert(id, output_wire).is_none();
+
+    let no_prev_same_id =
+      self.tasks.insert(id, SingleThrededTaskState { output_wire: Some(output_wire) }).is_none();
     debug_assert!(no_prev_same_id);
 
     id
   }
 
+  fn poll(&mut self, task: TaskId, budget: usize) {}
+
   fn finish_task(&mut self, id: TaskId) -> Option<Wire<'ivm>> {
-    self.output_wires.remove(&id)
+    let state = self.tasks.remove(&id)?;
+
+    Some(state.output_wire.expect("You can only finish a task which has an associated output wire"))
   }
 }
