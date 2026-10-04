@@ -96,7 +96,6 @@ impl<'ivm> TaskHandler<'ivm> for SingleThreadedTaskHandler<'ivm> {
   }
 
   fn finish_task(&mut self, id: TaskId) -> Option<Wire<'ivm>> {
-    println!("id={:?}, {:?}", id, self.output_wires);
     self.output_wires.remove(&id)
   }
 }

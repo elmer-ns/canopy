@@ -1,5 +1,4 @@
 use std::{
-  eprintln,
   fs::{File, OpenOptions},
   io::{self, ErrorKind, Read, Write},
   marker::PhantomData,
@@ -160,6 +159,8 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
 
         let boundary = unsafe { rt.new_node(Tag::Comb, 0) };
 
+        //println!("SPAWN: input={:?}", input);
+
         rt.traps.host_fn(move |_, _, task_handler| {
           let new_task = task_handler.new_task(boundary.2);
           move |rt| {
@@ -170,6 +171,7 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
 
             let task_token = TaskToken { id: new_task };
             let output_val = output_encoder(rt, task_token);
+
             rt.link_wire(spawn_output, Port::new_ext_val(output_val));
           }
         });
@@ -181,8 +183,6 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         Result<(), FromRegister>,
       >>::register(host, table);
 
-      let int_encoder = <i32 as ExtOutput<'ivm, ()>>::register(host, table);
-
       move |rt: &mut Runtime<'ivm, '_>,
             (task, budget): (TaskToken, u32),
             [output]: [Wire<'ivm>; 1]| {
@@ -190,6 +190,8 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         // register it somewhere else instead (I just have to figure out some
         // lifetime stuff I think)
         let output_encoder = Box::new(output_encoder.clone());
+
+        //println!("poll {:?}", task.id);
 
         debug_assert!(rt.next_task.is_none());
         rt.next_task = Some((

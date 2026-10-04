@@ -194,9 +194,14 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     id: TaskId,
   ) -> Option<ExtVal<'ivm>> {
     let output_wire = task_handler.finish_task(id)?;
+
     let out = self.follow(Port::new_wire(output_wire));
 
-    let out_val = if out.tag() == Tag::ExtVal { unsafe { out.as_ext_val() } } else { panic!() };
+    let out_val = if out.tag() == Tag::ExtVal {
+      unsafe { out.as_ext_val() }
+    } else {
+      panic!("task output port must be an ExtVal, but it's a {:?}", out.tag())
+    };
 
     Some(out_val)
   }

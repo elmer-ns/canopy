@@ -107,7 +107,6 @@ impl<'ivm> Runtime<'ivm, '_> {
       sym!((ExtFn, f), (ExtVal, v)) => self.call(f, v),
       ((ta, a), (tb, b)) => {
         self.flags.invalid_interaction = true;
-        println!("invalid!!!! {:?} and {:?}", ta, tb);
         self.link(a, Port::ERASE);
         self.link(b, Port::ERASE);
       }

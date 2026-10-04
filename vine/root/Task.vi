@@ -14,7 +14,6 @@ pub struct? Task[O]({ token: TaskToken });
 pub enum? TaskPoll[O] {
   Done(O),
   Remaining(Task[O]),
-  Error(),
 }
 
 pub fn spawn_task[I, O; Ext[I], Ext[O]](graft: Graft, input: I) -> Task[O] {
