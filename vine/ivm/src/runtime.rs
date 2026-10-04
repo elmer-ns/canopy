@@ -78,10 +78,6 @@ impl<'ivm> Traps<'ivm> {
       .push(Trap::Host(Box::new(|table, host, handler| Box::new(f(table, host, handler)))));
   }
 
-  fn drain(&mut self) -> impl Iterator<Item = Trap<'ivm>> {
-    self.trap_queue.drain(..)
-  }
-
   pub fn trap_queue_mut(&mut self) -> &mut Vec<Trap<'ivm>> {
     &mut self.trap_queue
   }
@@ -194,16 +190,6 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     r
   }
 
-  fn finish_task(
-    &mut self,
-    task_handler: &mut impl TaskHandler<'ivm>,
-    id: TaskId,
-  ) -> Option<ExtVal<'ivm>> {
-    let out_val = task_handler.finish_task(id, self)?;
-
-    Some(out_val)
-  }
-
   /// Normalize all nets in this IVM.
   pub fn normalize(
     &mut self,
@@ -299,18 +285,18 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
           continue 'main;
         }
       } else {
+        let returning_task = self.current_task;
+
         let Some((old_task, old_state)) = task_stack.pop() else {
           break 'main;
         };
-
-        let child_task = self.current_task;
 
         // reset task before writing output
         self.set_task(old_task);
 
         if let Some(task_poll_output) = task_state.output {
           // return task output (done) to TaskControl.poll
-          let task_output = self.finish_task(task_handler, child_task).unwrap();
+          let task_output = task_handler.finish_task(returning_task, self).unwrap();
           task_handler.return_poll(Ok(task_output), task_poll_output, self);
         }
 
@@ -345,18 +331,18 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
       mem::swap(&mut work, &mut self.active_fast);
       work.append(&mut self.active_slow);
       if work.is_empty() {
+        let returning_task = self.current_task;
+
         let Some((old_task, old_state)) = task_stack.pop() else {
           break 'main;
         };
-
-        let child_task = self.current_task;
 
         // reset task before writing output
         self.set_task(old_task);
 
         if let Some(task_poll_output) = task_state.output {
           // return task output (done) to TaskControl.poll
-          let task_output = self.finish_task(task_handler, child_task).unwrap();
+          let task_output = task_handler.finish_task(returning_task, self).unwrap();
           task_handler.return_poll(Ok(task_output), task_poll_output, self);
         }
 
