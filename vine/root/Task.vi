@@ -5,11 +5,7 @@ type TaskToken;
 
 impl : Ext[TaskToken] = safe Ext::identity;
 
-// TODO: Deallocate task when dropped
-impl drop_token: Drop[TaskToken] = safe erase;
-
-// Task is allowed to be dropped, but never forked
-pub struct? Task[O]({ token: TaskToken });
+pub struct Task[O]({ token: TaskToken });
 
 pub enum? TaskPoll[O] {
   Done(O),
