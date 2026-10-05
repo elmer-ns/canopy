@@ -31,7 +31,6 @@ use crate::{
     port::Port,
     stats::Stats,
     task::{SingleThreadedTaskHandler, TaskHandler, TaskId, TaskToken, Tasks},
-    wire::Wire,
   },
 };
 
@@ -125,25 +124,38 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     table: &mut Table,
     host: &Host<'ivm>,
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
-  ) {
-    let mut queue = mem::take(&mut self.traps.trap_queue);
-
-    for trap in queue.drain(..) {
-      match trap {
-        Trap::Host(external) => {
-          let internal = (external)(table, host, task_handler);
-          internal(self)
-        }
-      }
+  ) -> usize {
+    if self.traps.is_empty() {
+      return 0;
     }
 
-    self.traps.trap_queue = queue;
+    let mut count = 0;
+
+    while !self.traps.is_empty() {
+      let mut queue = mem::take(&mut self.traps.trap_queue);
+
+      for trap in queue.drain(..) {
+        match trap {
+          Trap::Host(external) => {
+            let internal = (external)(table, host, task_handler);
+            internal(self)
+          }
+        }
+
+        count += 1;
+      }
+
+      queue.append(&mut self.traps.trap_queue);
+      self.traps.trap_queue = queue;
+    }
+
+    count
   }
 }
 
-struct TaskExeState<'ivm> {
+struct TaskExeState {
   budget: Option<usize>,
-  output: Option<Wire<'ivm>>,
+  polling: bool,
 }
 
 impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
@@ -201,31 +213,28 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     let start = hooks.now();
 
     let mut task_stack: Vec<(TaskId, TaskExeState)> = Vec::new();
-    let mut task_state = TaskExeState { budget: None, output: None };
+    let mut task_state = TaskExeState { budget: None, polling: false };
 
     'main: loop {
       hooks.tick(&start, &mut self.stats);
 
+      if task_state.polling {
+        if task_state.budget == Some(0) {
+          out_of_budget(self.current_task, task_handler, self, &mut task_stack, &mut task_state);
+        } else {
+          let resumed =
+            new_poll(self.current_task, task_handler, &mut task_stack, &mut task_state, |t| {
+              self.set_task(t);
+            });
+          debug_assert!(resumed);
+        }
+        continue 'main;
+      }
+
       while !self.active_fast.is_empty() {
         if let Some(current_budget) = &mut task_state.budget {
           if *current_budget == 0 {
-            let returning_task = self.current_task;
-
-            // reset task before writing output
-            let (old_task, old_state) = task_stack.pop().unwrap();
-            self.set_task(old_task);
-
-            if let Some(task_poll_output) = task_state.output {
-              // return TaskToken (not done) to TaskControl.poll
-
-              task_handler.return_poll(
-                Err(task::TaskToken { id: returning_task }),
-                task_poll_output,
-                self,
-              );
-            }
-
-            task_state = old_state;
+            out_of_budget(self.current_task, task_handler, self, &mut task_stack, &mut task_state);
             continue 'main;
           }
           *current_budget -= 1;
@@ -233,74 +242,61 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
         let (a, b) = self.active_fast.pop().unwrap();
         self.interact(a, b);
+        let trap_count = self.handle_traps(table, host, task_handler);
 
-        self.handle_traps(table, host, task_handler);
+        let should_check_poll = trap_count > 0;
 
-        if let Some((next_task, next_budget, next_output)) =
-          task_handler.task_state_mut(self.current_task).unwrap().next_poll()
+        if should_check_poll
+          && new_poll(self.current_task, task_handler, &mut task_stack, &mut task_state, |t| {
+            self.set_task(t);
+          })
         {
-          task_stack.push((self.current_task, task_state));
-          self.set_task(next_task);
-          task_state = TaskExeState { budget: Some(next_budget), output: Some(next_output) };
           continue 'main;
-        }
+        };
       }
 
       if !self.active_slow.is_empty() {
         if let Some(current_budget) = &mut task_state.budget {
           if *current_budget == 0 {
-            let returning_task = self.current_task;
-
-            // reset task before writing output
-            let (old_task, old_state) = task_stack.pop().unwrap();
-            self.set_task(old_task);
-
-            if let Some(task_poll_output) = task_state.output {
-              // return TaskToken (not done) to TaskControl.poll
-              task_handler.return_poll(
-                Err(task::TaskToken { id: returning_task }),
-                task_poll_output,
-                self,
-              );
-            }
-
-            task_state = old_state;
+            out_of_budget(self.current_task, task_handler, self, &mut task_stack, &mut task_state);
             continue 'main;
           }
           *current_budget -= 1;
         }
 
         let (a, b) = self.active_slow.pop().unwrap();
-
         self.interact(a, b);
+        let trap_count = self.handle_traps(table, host, task_handler);
 
-        self.handle_traps(table, host, task_handler);
+        let should_check_poll = trap_count > 0;
 
-        if let Some((next_task, next_budget, next_output)) =
-          task_handler.task_state_mut(self.current_task).unwrap().next_poll()
+        if should_check_poll
+          && new_poll(self.current_task, task_handler, &mut task_stack, &mut task_state, |t| {
+            self.set_task(t);
+          })
         {
-          task_stack.push((self.current_task, task_state));
-          self.set_task(next_task);
-          task_state = TaskExeState { budget: Some(next_budget), output: Some(next_output) };
           continue 'main;
-        }
+        };
       } else {
         let returning_task = self.current_task;
 
-        let Some((old_task, old_state)) = task_stack.pop() else {
+        let Some((parent_task, mut parent_state)) = task_stack.pop() else {
           break 'main;
         };
 
         // reset task before writing output
-        self.set_task(old_task);
+        self.set_task(parent_task);
 
-        if let Some(task_poll_output) = task_state.output {
-          // return task output (done) to TaskControl.poll
-          let task_output = task_handler.finish_task(returning_task, self).unwrap();
-          task_handler.return_poll(Ok(task_output), task_poll_output, self);
+        let task_output = task_handler.finish_task(returning_task, self).unwrap();
+
+        // return task output (done) to TaskControl.poll
+        return_poll(task_handler, self, parent_task, &mut parent_state, Ok(task_output));
+
+        if let (Some(left), Some(parent)) = (task_state.budget, &mut parent_state.budget) {
+          *parent += left;
         }
 
-        task_state = old_state;
+        task_state = parent_state;
         continue 'main;
       }
     }
@@ -322,70 +318,70 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     let start = hooks.now();
     let mut work = vec![];
 
-    let mut task_stack: Vec<(TaskId, TaskExeState<'ivm>)> = Vec::new();
-    let mut task_state = TaskExeState { budget: None, output: None };
+    let mut task_stack: Vec<(TaskId, TaskExeState)> = Vec::new();
+    let mut task_state = TaskExeState { budget: None, polling: false };
 
     'main: loop {
       hooks.tick(&start, &mut self.stats);
+
+      if task_state.polling {
+        if task_state.budget == Some(0) {
+          out_of_budget(self.current_task, task_handler, self, &mut task_stack, &mut task_state);
+        } else {
+          let resumed =
+            new_poll(self.current_task, task_handler, &mut task_stack, &mut task_state, |t| {
+              self.set_task(t);
+            });
+          debug_assert!(resumed);
+        }
+        continue 'main;
+      }
 
       mem::swap(&mut work, &mut self.active_fast);
       work.append(&mut self.active_slow);
       if work.is_empty() {
         let returning_task = self.current_task;
 
-        let Some((old_task, old_state)) = task_stack.pop() else {
+        let Some((parent_task, mut parent_state)) = task_stack.pop() else {
           break 'main;
         };
 
         // reset task before writing output
-        self.set_task(old_task);
+        self.set_task(parent_task);
 
-        if let Some(task_poll_output) = task_state.output {
-          // return task output (done) to TaskControl.poll
-          let task_output = task_handler.finish_task(returning_task, self).unwrap();
-          task_handler.return_poll(Ok(task_output), task_poll_output, self);
+        let task_output = task_handler.finish_task(returning_task, self).unwrap();
+        return_poll(task_handler, self, parent_task, &mut parent_state, Ok(task_output));
+
+        if let (Some(left), Some(parent)) = (task_state.budget, &mut parent_state.budget) {
+          *parent += left;
         }
 
-        task_state = old_state;
+        task_state = parent_state;
         continue 'main;
       }
       while !work.is_empty() {
         if let Some(current_budget) = &mut task_state.budget {
           if *current_budget == 0 {
-            let returning_task = self.current_task;
-
             self.active_slow.append(&mut work);
-            let (old_task, old_state) = task_stack.pop().unwrap();
-            self.set_task(old_task);
 
-            if let Some(task_poll_output) = task_state.output {
-              // return TaskToken (not done) to TaskControl.poll
-              task_handler.return_poll(
-                Err(TaskToken { id: returning_task }),
-                task_poll_output,
-                self,
-              );
-            }
-
-            task_state = old_state;
+            out_of_budget(self.current_task, task_handler, self, &mut task_stack, &mut task_state);
             continue 'main;
           }
           *current_budget -= 1;
         }
 
         let (a, b) = work.pop().unwrap();
-
         self.interact(a, b);
+        let trap_count = self.handle_traps(table, host, task_handler);
 
-        self.handle_traps(table, host, task_handler);
+        let should_check_poll = trap_count > 0;
 
-        if let Some((next_task, next_budget, next_output)) =
-          task_handler.task_state_mut(self.current_task).unwrap().next_poll()
+        if should_check_poll
+          && new_poll(self.current_task, task_handler, &mut task_stack, &mut task_state, |t| {
+            self.active_slow.append(&mut work);
+            self.set_task(t);
+          })
         {
-          task_stack.push((self.current_task, task_state));
-          mem::swap(&mut work, &mut self.active_slow);
-          self.set_task(next_task);
-          task_state = TaskExeState { budget: Some(next_budget), output: Some(next_output) };
           continue 'main;
         }
       }
@@ -394,6 +390,100 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
     hooks.end(&start, &mut self.stats);
   }
+}
+
+fn new_poll<'ivm>(
+  current_task: TaskId,
+  task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+  task_stack: &mut Vec<(TaskId, TaskExeState)>,
+  task_state: &mut TaskExeState,
+  set_task: impl FnOnce(TaskId),
+) -> bool {
+  let task = task_handler.task_state_mut(current_task).unwrap();
+  let poll = &mut task.poll;
+  if let Some((poll_task, poll_budget, _)) = poll {
+    let poll_task = *poll_task;
+    let poll_budget = if let Some(parent_budget) = &mut task_state.budget {
+      if parent_budget > poll_budget {
+        *parent_budget -= *poll_budget;
+        let full_budget = *poll_budget;
+        *poll_budget = 0;
+        full_budget
+      } else {
+        let limited_budget = *parent_budget;
+        *poll_budget -= limited_budget;
+        *parent_budget = 0;
+        limited_budget
+      }
+    } else {
+      let full_budget = *poll_budget;
+      *poll_budget = 0;
+      full_budget
+    };
+
+    task_stack.push((current_task, {
+      let child_polling =
+        task_handler.task_state_mut(poll_task).map_or(false, |s| s.poll.is_some());
+      let mut s = mem::replace(
+        task_state,
+        TaskExeState { budget: Some(poll_budget), polling: child_polling },
+      );
+      s.polling = true;
+      s
+    }));
+    set_task(poll_task);
+
+    return true;
+  }
+
+  false
+}
+
+fn return_poll<'ivm>(
+  task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+  rt: &mut Runtime<'ivm, '_>,
+  parent_task: TaskId,
+  parent_state: &mut TaskExeState,
+  result: Result<ExtVal<'ivm>, TaskToken>,
+) {
+  let parent_task_state = task_handler.task_state_mut(parent_task).unwrap();
+
+  let answered = result.is_ok() || {
+    let (_, remaining_budget, _) = parent_task_state.poll.as_ref().unwrap();
+    *remaining_budget == 0
+  };
+
+  if answered {
+    let (_, _, output_wire) = parent_task_state.poll.take().unwrap();
+
+    // return TaskToken (not done) to TaskControl.poll
+    task_handler.return_poll(result, output_wire, rt);
+
+    debug_assert!(parent_state.polling);
+    parent_state.polling = false;
+  }
+}
+
+fn out_of_budget<'ivm>(
+  returning_task: TaskId,
+  task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+  rt: &mut Runtime<'ivm, '_>,
+  task_stack: &mut Vec<(TaskId, TaskExeState)>,
+  task_state: &mut TaskExeState,
+) {
+  // reset task before writing output
+  let (parent_task, mut parent_state) = task_stack.pop().unwrap();
+  rt.set_task(parent_task);
+
+  return_poll(
+    task_handler,
+    rt,
+    parent_task,
+    &mut parent_state,
+    Err(task::TaskToken { id: returning_task }),
+  );
+
+  *task_state = parent_state;
 }
 
 pub trait Hooks {

@@ -1,4 +1,5 @@
 use std::{
+  debug_assert,
   fs::{File, OpenOptions},
   io::{self, ErrorKind, Read, Write},
   marker::PhantomData,
@@ -160,7 +161,9 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         let current_task = rt.current_task;
 
         rt.traps.host_fn(move |_, _, task_handler| {
-          task_handler.poll(current_task, task.id, budget as usize, output);
+          let no_alredy_ongoing_poll =
+            task_handler.poll(current_task, task.id, budget as usize, output);
+          debug_assert!(no_alredy_ongoing_poll);
           |_| {}
         });
       },
