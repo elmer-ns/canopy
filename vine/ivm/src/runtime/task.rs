@@ -3,13 +3,8 @@ use std::{collections::HashMap, debug_assert, panic};
 use vine_util::idx::RangeExt;
 
 use crate::{
-  host::ext::ExtTyRegister,
-  runtime::{
-    Runtime,
-    ext::{ExtTyCastStatic, ExtVal},
-    port::{Port, Tag},
-    wire::Wire,
-    word::Word,
+  host::ext::ExtTyRegister, runtime::{
+    PairQueue, Runtime, ext::{ExtTyCastStatic, ExtVal}, port::{Port, Tag}, wire::Wire, word::Word,
   },
 };
 
@@ -17,15 +12,15 @@ use crate::{
 pub struct Task<'ivm> {
   /// Active pairs that should be "fast" to process (generally, those which do
   /// not allocate memory).
-  pub(crate) active_fast: Vec<(Port<'ivm>, Port<'ivm>)>,
+  pub(crate) active_fast: PairQueue<'ivm>,
   /// Active pairs that may be "slow" to process (generally, those which may
   /// allocate memory).
-  pub(crate) active_slow: Vec<(Port<'ivm>, Port<'ivm>)>,
+  pub(crate) active_slow: PairQueue<'ivm>,
 }
 
 impl<'ivm> Task<'ivm> {
   pub fn new() -> Self {
-    Self { active_fast: Vec::new(), active_slow: Vec::new() }
+    Self { active_fast: PairQueue::new(), active_slow: PairQueue::new() }
   }
 }
 

@@ -90,6 +90,48 @@ impl<'ivm> Traps<'ivm> {
   }
 }
 
+pub(crate) struct PairQueue<'ivm> {
+  pairs: Vec<(Port<'ivm>, Port<'ivm>)>
+}
+
+impl<'ivm> PairQueue<'ivm> {
+  pub fn new() -> Self {
+    Self {
+      pairs: Vec::new(),
+    }
+  }
+
+  pub fn push(&mut self, pair: (Port<'ivm>, Port<'ivm>)) {
+    self.pairs.push(pair);
+  }
+
+  pub fn pop(&mut self) -> Option<(Port<'ivm>, Port<'ivm>)> {
+    self.pairs.pop()
+  }
+
+  pub fn len(&self) -> usize {
+    self.pairs.len()
+  }
+
+  pub fn is_empty(&self) -> bool {
+    self.pairs.is_empty()
+  }
+
+  pub fn append(&mut self, other: &mut Self) {
+    self.pairs.append(&mut other.pairs);
+  }
+
+  pub fn split_of_into(&mut self, dst: &mut Self, at: usize) {
+    dst.pairs.extend(self.pairs.split_off(at));
+  }
+}
+
+impl<'ivm> Default for PairQueue<'ivm> {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
 pub struct Runtime<'ivm, 'ext> {
   /// Execution statistics of this runtime.
   pub stats: Stats,
@@ -104,10 +146,10 @@ pub struct Runtime<'ivm, 'ext> {
 
   /// Active pairs that should be "fast" to process (generally, those which do
   /// not allocate memory).
-  pub(crate) active_fast: Vec<(Port<'ivm>, Port<'ivm>)>,
+  pub(crate) active_fast: PairQueue<'ivm>,
   /// Active pairs that may be "slow" to process (generally, those which may
   /// allocate memory).
-  pub(crate) active_slow: Vec<(Port<'ivm>, Port<'ivm>)>,
+  pub(crate) active_slow: PairQueue<'ivm>,
 
   pub(crate) tasks: Tasks<'ivm>,
   pub(crate) current_task: TaskId,
@@ -165,8 +207,8 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
       extrinsics,
       alloc_pool: Vec::new(),
       registers: Vec::new(),
-      active_fast: Vec::new(),
-      active_slow: Vec::new(),
+      active_fast: PairQueue::new(),
+      active_slow: PairQueue::new(),
 
       tasks: Tasks::default(),
       current_task: TaskId::MAIN,
@@ -316,7 +358,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
   ) {
     let start = hooks.now();
-    let mut work = vec![];
+    let mut work = PairQueue::new();
 
     let mut task_stack: Vec<(TaskId, TaskExeState)> = Vec::new();
     let mut task_state = TaskExeState { budget: None, polling: false };
