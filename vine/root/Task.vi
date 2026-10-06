@@ -7,7 +7,7 @@ impl : Ext[TaskToken] = safe Ext::identity;
 
 pub struct Task[O]({ token: TaskToken });
 
-pub enum? TaskPoll[O] {
+pub enum TaskPoll[O] {
   Done(O),
   Remaining(Task[O]),
 }
