@@ -1,5 +1,3 @@
-use std::println;
-
 use crate::runtime::{
   Runtime,
   port::{Port, PortRef, Tag},
@@ -105,7 +103,7 @@ impl<'ivm> Runtime<'ivm, '_> {
         }
       }
       sym!((ExtFn, f), (ExtVal, v)) => self.call(f, v),
-      ((ta, a), (tb, b)) => {
+      ((_ta, a), (_tb, b)) => {
         self.flags.invalid_interaction = true;
         self.link(a, Port::ERASE);
         self.link(b, Port::ERASE);

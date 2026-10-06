@@ -1,4 +1,4 @@
-use core::{mem, ptr};
+use core::mem;
 use std::{
   debug_assert,
   sync::{Condvar, Mutex, OnceLock},
@@ -10,7 +10,8 @@ use std::{
 use ivy::name::Table;
 
 use crate::{
-  host::Host, runtime::{InternalHostTrapFn, PairQueue, Runtime, Trap, port::Port},
+  host::Host,
+  runtime::{InternalHostTrapFn, PairQueue, Runtime, Trap, port::Port},
 };
 
 impl<'ivm> Runtime<'ivm, '_> {
