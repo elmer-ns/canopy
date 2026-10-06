@@ -10,8 +10,7 @@ use std::{
 use ivy::name::Table;
 
 use crate::{
-  host::Host,
-  runtime::{InternalHostTrapFn, Runtime, Trap, port::Port},
+  host::Host, runtime::{InternalHostTrapFn, PairQueue, Runtime, Trap, port::Port},
 };
 
 impl<'ivm> Runtime<'ivm, '_> {
@@ -63,7 +62,7 @@ pub enum TrapReturn<'ivm> {
 #[derive(Default)]
 struct Msg<'ivm> {
   kind: MsgKind,
-  pairs: Pairs<'ivm>,
+  pairs: PairQueue<'ivm>,
   traps: Vec<Trap<'ivm>>,
   trap_returns: Vec<TrapReturn<'ivm>>,
 }
@@ -172,18 +171,8 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
           let move_count = self.ivm.active_slow.len() - watermark;
           self.ivm.stats.work_move += move_count as u64;
           debug_assert!(move_count != 0);
-          msg.pairs.reserve(move_count);
-          unsafe {
-            ptr::copy_nonoverlapping(
-              self.ivm.active_slow.as_mut_ptr().add(watermark),
-              msg.pairs.as_mut_ptr(),
-              move_count,
-            );
-            self.ivm.active_slow.set_len(watermark);
-            msg.pairs.set_len(move_count);
-          }
-          debug_assert!(!msg.pairs.is_empty());
-          mem::swap(&mut msg.pairs, &mut self.ivm.active_slow);
+          self.ivm.active_slow.split_of_into(&mut msg.pairs, watermark);
+          mem::swap(&mut self.ivm.active_slow, &mut msg.pairs);
           msg.kind = MsgKind::WorkerShare;
           self.dispatch.unpark();
         }
