@@ -1,7 +1,7 @@
 #![warn(clippy::std_instead_of_core)]
 
 use core::mem;
-use std::{debug_assert, time::Instant};
+use std::{collections::VecDeque, debug_assert, time::Instant};
 
 mod parallel;
 
@@ -91,22 +91,20 @@ impl<'ivm> Traps<'ivm> {
 }
 
 pub(crate) struct PairQueue<'ivm> {
-  pairs: Vec<(Port<'ivm>, Port<'ivm>)>
+  pairs: VecDeque<(Port<'ivm>, Port<'ivm>)>,
 }
 
 impl<'ivm> PairQueue<'ivm> {
   pub fn new() -> Self {
-    Self {
-      pairs: Vec::new(),
-    }
+    Self { pairs: VecDeque::new() }
   }
 
   pub fn push(&mut self, pair: (Port<'ivm>, Port<'ivm>)) {
-    self.pairs.push(pair);
+    self.pairs.push_back(pair);
   }
 
   pub fn pop(&mut self) -> Option<(Port<'ivm>, Port<'ivm>)> {
-    self.pairs.pop()
+    self.pairs.pop_front()
   }
 
   pub fn len(&self) -> usize {
