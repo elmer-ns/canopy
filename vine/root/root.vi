@@ -18,6 +18,7 @@ pub mod Task;
 pub mod Program;
 pub mod Graft;
 pub mod ivy;
+pub mod Channel;
 
 #[builtin = "prelude"]
 pub mod prelude;

@@ -6,6 +6,7 @@ use std::{collections::VecDeque, debug_assert, time::Instant};
 mod parallel;
 
 pub mod addr;
+pub mod channel;
 pub mod ext;
 pub mod flags;
 pub mod graft;

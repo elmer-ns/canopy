@@ -4,7 +4,6 @@ use std::{
   io::{self, ErrorKind, Read, Write},
   marker::PhantomData,
   mem::transmute,
-  println,
 };
 
 use ivy::{name::Table, text::parser::Parser};
@@ -38,7 +37,9 @@ pub fn all<'ivm, R: Read, W: Write>(
   stdout: impl Copy + Fn() -> W + Send + Sync + 'ivm,
 ) -> impl Register<Host<'ivm>> {
   (
-    twine(),
+    ivy(),
+    tasks(),
+    channels(),
     fundamental(),
     arithmetic(),
     io_meta(),
@@ -49,8 +50,7 @@ pub fn all<'ivm, R: Read, W: Write>(
   )
 }
 
-/// NOTE: RENAME! (Or split up into appropriately named groups)
-pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
+pub fn ivy<'ivm>() -> impl Register<Host<'ivm>> {
   (
     ExtFn("ivm:ivy:parse", |host: &mut Host<'ivm>, table: &mut Table| {
       let output_encoder =
@@ -121,9 +121,11 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
         rt.link(Port::new_graft(graft.graft()), boundary.0);
       }
     }),
-    ExtFn("debug:print", move |_rt: &mut Runtime<'ivm, '_>, string: String| {
-      println!("{}", string);
-    }),
+  )
+}
+
+pub fn tasks<'ivm>() -> impl Register<Host<'ivm>> {
+  (
     ExtFn("ivm:task:spawn", |host: &mut Host<'ivm>, table: &mut Table| {
       let output_encoder = <TaskToken as ExtOutput<'ivm, FromRegister>>::register(host, table);
 
@@ -169,6 +171,12 @@ pub fn twine<'ivm>() -> impl Register<Host<'ivm>> {
       },
     ),
   )
+}
+
+pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
+  (ExtFn("ivm:channel:create", |rt: &mut Runtime<'ivm, '_>, Nil, [output]: [Wire<'ivm>; 1]| {
+    x;
+  }))
 }
 
 pub fn fundamental<'ivm>() -> impl Register<Host<'ivm>> {
