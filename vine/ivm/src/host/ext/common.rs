@@ -22,14 +22,39 @@ use crate::{
   runtime::{
     ParseResult, ResolveResult, Runtime,
     addr::Addr,
+    channel::{ChannelReceiver, ChannelSender, Channels},
     ext::{Boxed, ExtTyCast, ExtTyCastStatic, ExtVal},
     graft::Graft,
     port::{Port, Tag},
-    task::TaskToken,
+    task::{TaskHandler, TaskToken},
     wire::Wire,
     word::Word,
   },
 };
+
+pub trait ExtEncodeFn<'ivm, W, O: ExtOutput<'ivm, W>>: Live<'ivm> {
+  fn run(&self, rt: &mut Runtime<'ivm, '_>) -> O;
+  fn clone_box(&self) -> Box<dyn ExtEncodeFn<'ivm, W, O>>;
+}
+
+impl<'ivm, W, O: ExtOutput<'ivm, W>, F> ExtEncodeFn<'ivm, W, O> for F
+where
+  F: Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>) -> O,
+{
+  fn run(&self, rt: &mut Runtime<'ivm, '_>) -> O {
+    self(rt)
+  }
+
+  fn clone_box(&self) -> Box<dyn ExtEncodeFn<'ivm, W, O>> {
+    Box::new(<Self as Clone>::clone(&self))
+  }
+}
+
+impl<'ivm, W: 'ivm, O: 'ivm + ExtOutput<'ivm, W>> Clone for Box<dyn ExtEncodeFn<'ivm, W, O>> {
+  fn clone(&self) -> Self {
+    self.as_ref().clone_box()
+  }
+}
 
 pub fn all<'ivm, R: Read, W: Write>(
   args: &'ivm [String],
@@ -62,7 +87,7 @@ pub fn ivy<'ivm>() -> impl Register<Host<'ivm>> {
         // lifetime stuff I think)
         let output_encoder = Box::new(output_encoder.clone());
 
-        rt.traps.host_fn(move |table, host, _| {
+        rt.traps.host_fn(move |table, host, _, _| {
           let program = {
             Parser::parse(table, &source)
               .and_then(|nets| nets.to_flat_nets())
@@ -96,7 +121,7 @@ pub fn ivy<'ivm>() -> impl Register<Host<'ivm>> {
         // lifetime stuff I think)
         let output_encoder = Box::new(output_encoder.clone());
 
-        rt.traps.host_fn(move |table, _host, _| {
+        rt.traps.host_fn(move |table, _host, _, _| {
           let name = table.add_path_name(&entry);
           let graft = program.graft(name).ok_or_else(|| format!("missing Ivy entry '{}'", entry));
 
@@ -141,7 +166,7 @@ pub fn tasks<'ivm>() -> impl Register<Host<'ivm>> {
 
         //println!("SPAWN: input={:?}", input);
 
-        rt.traps.host_fn(move |_, _, task_handler| {
+        rt.traps.host_fn(move |_, _, task_handler, _| {
           let new_task = task_handler.new_task(boundary.2);
           move |rt| {
             rt.in_task(new_task, |rt| {
@@ -162,7 +187,7 @@ pub fn tasks<'ivm>() -> impl Register<Host<'ivm>> {
       |rt: &mut Runtime<'ivm, '_>, (task, budget): (TaskToken, u32), [output]: [Wire<'ivm>; 1]| {
         let current_task = rt.current_task;
 
-        rt.traps.host_fn(move |_, _, task_handler| {
+        rt.traps.host_fn(move |_, _, task_handler, _| {
           let no_alredy_ongoing_poll =
             task_handler.poll(current_task, task.id, budget as usize, output);
           debug_assert!(no_alredy_ongoing_poll);
@@ -174,9 +199,68 @@ pub fn tasks<'ivm>() -> impl Register<Host<'ivm>> {
 }
 
 pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
-  (ExtFn("ivm:channel:create", |rt: &mut Runtime<'ivm, '_>, Nil, [output]: [Wire<'ivm>; 1]| {
-    x;
-  }))
+  (
+    ExtFn(
+      "ivm:channel:create",
+      |Nil,
+       _: &mut Table,
+       _: &Host<'ivm>,
+       _: &mut dyn TaskHandler<'ivm>,
+       channels: &mut Channels<'ivm>|
+       -> (ChannelSender, ChannelReceiver) { channels.create_channel() },
+    ),
+    ExtFn(
+      "ivm:channel:send",
+      |(ChannelSender(id), value): (ChannelSender, ExtVal<'ivm>),
+       _: &mut Table,
+       _: &Host<'ivm>,
+       _: &mut dyn TaskHandler<'ivm>,
+       channels: &mut Channels<'ivm>| {
+        channels.get_channel_mut(id).unwrap().send(value);
+      },
+    ),
+    ExtFn(
+      "ivm:channel:recv",
+      |ChannelReceiver(id),
+       _: &mut Table,
+       _: &Host<'ivm>,
+       _: &mut dyn TaskHandler<'ivm>,
+       channels: &mut Channels<'ivm>| {
+        channels.get_channel_mut(id).unwrap().recv().ok_or(Nil)
+      },
+    ),
+    ExtFn(
+      "ivm:channel:sender:duplicate",
+      |ChannelSender(id),
+       _: &mut Table,
+       _: &Host<'ivm>,
+       _: &mut dyn TaskHandler<'ivm>,
+       channels: &mut Channels<'ivm>| {
+        channels.get_channel_mut(id).unwrap().sender_count += 1;
+        (ChannelSender(id), ChannelSender(id))
+      },
+    ),
+    ExtFn(
+      "ivm:channel:sender:drop",
+      |ChannelSender(id),
+       _: &mut Table,
+       _: &Host<'ivm>,
+       _: &mut dyn TaskHandler<'ivm>,
+       channels: &mut Channels<'ivm>| {
+        channels.get_channel_mut(id).unwrap().sender_count -= 1;
+      },
+    ),
+    ExtFn(
+      "ivm:channel:receiver:drop",
+      |ChannelReceiver(id),
+       _: &mut Table,
+       _: &Host<'ivm>,
+       _: &mut dyn TaskHandler<'ivm>,
+       channels: &mut Channels<'ivm>| {
+        channels.get_channel_mut(id).unwrap().receiver = false;
+      },
+    ),
+  )
 }
 
 pub fn fundamental<'ivm>() -> impl Register<Host<'ivm>> {

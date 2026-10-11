@@ -5,7 +5,15 @@ type Reciever[T];
 impl : Ext[Sender] = safe Ext::identity;
 impl : Ext[Reciever] = safe Ext::identity;
 
-pub impl : Fork[Sender] = safe duplicate;
+pub impl : Fork[Sender] {
+  fn .fork(self: &Sender) -> Sender {
+    let (a, b) = safe $ivy { ${*self as Ext} = vi:ext#1[ivm:channel:sender:duplicate](^1 ^2) };
+
+    *self = a;
+
+    return b;
+  }
+}
 
 pub fn channel[T; Ext[T]]() -> (Sender[T], Reciever[T]) {
   // todo

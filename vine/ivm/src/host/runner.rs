@@ -21,6 +21,7 @@ use crate::{
   program::Program,
   runtime::{
     Hooks, Runtime,
+    channel::Channels,
     ext::{ExtTy, ExtVal},
     flags::Flags,
     heap::Heap,
@@ -56,6 +57,8 @@ pub struct Runner<'ivm, 'ext, 'tab> {
   host: &'ext Host<'ivm>,
 
   register_functions: RegisterFunctions<'ivm>,
+
+  channels: Channels<'ivm>,
 }
 
 impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
@@ -66,6 +69,8 @@ impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
     table: &'tab mut Table,
     nets: &HashMap<NameId, FlatNet>,
   ) -> Self {
+    let channels = Channels::new();
+
     let io = host.register_ext_ty::<IO>();
 
     let register_functions = RegisterFunctions::new(host, table);
@@ -82,7 +87,7 @@ impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
     runtime.link_wire(node.1, Port::new_ext_val(io.wrap_static(IO)));
     runtime.link(Port::new_graft(main), node.0);
 
-    Self { io, root: node.2, runtime, table, host, register_functions }
+    Self { io, root: node.2, runtime, table, host, register_functions, channels }
   }
 
   pub fn normalize(
@@ -94,13 +99,19 @@ impl<'ivm, 'ext, 'tab> Runner<'ivm, 'ext, 'tab> {
     if breadth_first {
       let mut task_handler =
         SingleThreadedTaskHandler::new(1, self.register_functions.register_poll_output);
-      self.runtime.normalize_breadth_first(hooks, self.table, self.host, &mut task_handler);
+      self.runtime.normalize_breadth_first(
+        hooks,
+        self.table,
+        self.host,
+        &mut task_handler,
+        &mut self.channels,
+      );
     } else if workers > 0 {
-      self.runtime.normalize_parallel(workers, self.table, self.host)
+      self.runtime.normalize_parallel(workers, self.table, self.host, &mut self.channels)
     } else {
       let mut task_handler =
         SingleThreadedTaskHandler::new(1, self.register_functions.register_poll_output);
-      self.runtime.normalize(hooks, self.table, self.host, &mut task_handler);
+      self.runtime.normalize(hooks, self.table, self.host, &mut task_handler, &mut self.channels);
     }
 
     let out = self.runtime.follow(Port::new_wire(self.root));

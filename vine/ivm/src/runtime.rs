@@ -14,6 +14,7 @@ pub mod heap;
 pub mod port;
 pub mod stats;
 pub mod task;
+pub mod trap;
 pub mod wire;
 pub mod word;
 
@@ -27,11 +28,13 @@ use crate::{
   host::Host,
   runtime::{
     allocator::Allocator,
+    channel::Channels,
     ext::{ExtVal, Extrinsics},
     flags::Flags,
     port::Port,
     stats::Stats,
     task::{SingleThreadedTaskHandler, TaskHandler, TaskId, TaskToken, Tasks},
+    trap::{Trap, Traps},
   },
 };
 
@@ -40,56 +43,6 @@ use crate::{
 
 pub(crate) type ParseResult<'ivm> = Result<ProgramHandle<'ivm>, String>;
 pub(crate) type ResolveResult<'ivm> = Result<GraftHandle<'ivm>, String>;
-
-/// Side effects that can't be handled within an ExtFn but must be completed
-/// before the next interaction.
-pub enum Trap<'ivm> {
-  Host(Box<ExternalHostTrapFn<'ivm>>),
-  //SpawnTask { spawn_output: Wire<'ivm>, task_output: Wire<'ivm> },
-}
-
-pub(crate) type ExternalHostTrapFn<'ivm> = dyn FnOnce(&mut Table, &Host<'ivm>, &mut dyn TaskHandler<'ivm>) -> Box<InternalHostTrapFn<'ivm>>
-  + Send
-  + Sync
-  + 'ivm;
-pub(crate) type InternalHostTrapFn<'ivm> = dyn FnOnce(&mut Runtime<'ivm, '_>) + Send + Sync + 'ivm;
-
-/// Queue of side effects that can't be handled within an ExtFn but must be
-/// completed before the next interaction through deferring calculations to the
-/// main thread.
-pub struct Traps<'ivm> {
-  trap_queue: Vec<Trap<'ivm>>,
-}
-
-impl<'ivm> Traps<'ivm> {
-  pub fn new() -> Self {
-    Self { trap_queue: Vec::new() }
-  }
-
-  pub fn host_fn<
-    E: FnOnce(&mut Table, &Host<'ivm>, &mut dyn TaskHandler<'ivm>) -> I + Send + Sync + 'ivm,
-    I: FnOnce(&mut Runtime<'ivm, '_>) + Send + Sync + 'ivm,
-  >(
-    &mut self,
-    f: E,
-  ) {
-    self
-      .trap_queue
-      .push(Trap::Host(Box::new(|table, host, handler| Box::new(f(table, host, handler)))));
-  }
-
-  pub fn trap_queue_mut(&mut self) -> &mut Vec<Trap<'ivm>> {
-    &mut self.trap_queue
-  }
-
-  pub fn trap_queue(&self) -> &[Trap<'ivm>] {
-    &self.trap_queue
-  }
-
-  pub fn is_empty(&self) -> bool {
-    self.trap_queue.is_empty()
-  }
-}
 
 pub(crate) struct PairQueue<'ivm> {
   pairs: VecDeque<(Port<'ivm>, Port<'ivm>)>,
@@ -164,7 +117,8 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     &mut self,
     table: &mut Table,
     host: &Host<'ivm>,
-    task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    task_handler: &mut dyn TaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
   ) -> usize {
     if self.traps.is_empty() {
       return 0;
@@ -173,21 +127,17 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     let mut count = 0;
 
     while !self.traps.is_empty() {
-      let mut queue = mem::take(&mut self.traps.trap_queue);
+      let mut queue = mem::take(self.traps.trap_queue_mut());
 
-      for trap in queue.drain(..) {
-        match trap {
-          Trap::Host(external) => {
-            let internal = (external)(table, host, task_handler);
-            internal(self)
-          }
-        }
+      for Trap(external) in queue.drain(..) {
+        let internal = (external)(table, host, task_handler, channels);
+        internal(self);
 
         count += 1;
       }
 
-      queue.append(&mut self.traps.trap_queue);
-      self.traps.trap_queue = queue;
+      queue.append(self.traps.trap_queue_mut());
+      *self.traps.trap_queue_mut() = queue;
     }
 
     count
@@ -250,6 +200,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     table: &mut Table,
     host: &Host<'ivm>,
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
   ) {
     let start = hooks.now();
 
@@ -283,7 +234,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
         let (a, b) = self.active_fast.pop().unwrap();
         self.interact(a, b);
-        let trap_count = self.handle_traps(table, host, task_handler);
+        let trap_count = self.handle_traps(table, host, task_handler, channels);
 
         let should_check_poll = trap_count > 0;
 
@@ -307,7 +258,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
         let (a, b) = self.active_slow.pop().unwrap();
         self.interact(a, b);
-        let trap_count = self.handle_traps(table, host, task_handler);
+        let trap_count = self.handle_traps(table, host, task_handler, channels);
 
         let should_check_poll = trap_count > 0;
 
@@ -355,6 +306,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
     table: &mut Table,
     host: &Host<'ivm>,
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
   ) {
     let start = hooks.now();
     let mut work = PairQueue::new();
@@ -413,7 +365,7 @@ impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
 
         let (a, b) = work.pop().unwrap();
         self.interact(a, b);
-        let trap_count = self.handle_traps(table, host, task_handler);
+        let trap_count = self.handle_traps(table, host, task_handler, channels);
 
         let should_check_poll = trap_count > 0;
 

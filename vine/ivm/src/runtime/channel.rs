@@ -1,26 +1,32 @@
-use std::{collections::VecDeque, debug_assert};
+use std::collections::VecDeque;
 
-use crate::runtime::ext::{ExtTyId, ExtVal};
+use crate::{
+  host::ext::ExtTyRegister,
+  runtime::{
+    ext::{ExtTyCastStatic, ExtVal},
+    word::Word,
+  },
+};
 
+pub struct ChannelReceiver(pub ChannelId);
+pub struct ChannelSender(pub ChannelId);
+
+#[derive(Debug, Clone, Copy)]
 pub struct ChannelId(usize);
 
 pub struct Channel<'ivm> {
-  ty: ExtTyId<'ivm>,
+  pub(crate) receiver: bool,
+  pub(crate) sender_count: usize,
+
   queue: VecDeque<ExtVal<'ivm>>,
 }
 
 impl<'ivm> Channel<'ivm> {
-  pub fn ty(&self) -> &ExtTyId<'ivm> {
-    &self.ty
-  }
-
-  pub fn push(&mut self, value: ExtVal<'ivm>) {
-    debug_assert!(value.ty_id() == self.ty);
-
+  pub fn send(&mut self, value: ExtVal<'ivm>) {
     self.queue.push_back(value);
   }
 
-  pub fn pop(&mut self) -> Option<ExtVal<'ivm>> {
+  pub fn recv(&mut self) -> Option<ExtVal<'ivm>> {
     self.queue.pop_front()
   }
 
@@ -36,11 +42,16 @@ impl<'ivm> Channels<'ivm> {
     Self(Vec::new())
   }
 
-  pub fn create_channel(&mut self, ty: ExtTyId<'ivm>) -> ChannelId {
-    let channel = Channel { ty, queue: VecDeque::new() };
+  pub fn create_channel(&mut self) -> (ChannelSender, ChannelReceiver) {
+    let channel = Channel { queue: VecDeque::new(), receiver: true, sender_count: 1 };
     let index = self.0.len();
     self.0.push(channel);
-    ChannelId(index)
+
+    let id = ChannelId(index);
+    let sender = ChannelSender(id);
+    let receiver = ChannelReceiver(id);
+
+    (sender, receiver)
   }
 
   pub fn get_channel(&self, id: ChannelId) -> Option<&Channel<'ivm>> {
@@ -50,4 +61,38 @@ impl<'ivm> Channels<'ivm> {
   pub fn get_channel_mut(&mut self, id: ChannelId) -> Option<&mut Channel<'ivm>> {
     self.0.get_mut(id.0)
   }
+}
+
+impl ExtTyCastStatic<'_> for ChannelReceiver {
+  const COPY: bool = false;
+
+  fn into_payload_static(Self(ChannelId(id)): Self) -> super::word::Word {
+    Word::from_bits((id as u64) << 3)
+  }
+
+  unsafe fn from_payload_static(payload: super::word::Word) -> Self {
+    let id = (payload.bits() >> 3) as usize;
+    Self(ChannelId(id))
+  }
+}
+
+impl ExtTyRegister<'_> for ChannelReceiver {
+  type With<'x> = Self;
+}
+
+impl ExtTyCastStatic<'_> for ChannelSender {
+  const COPY: bool = true;
+
+  fn into_payload_static(Self(ChannelId(id)): Self) -> super::word::Word {
+    Word::from_bits((id as u64) << 3)
+  }
+
+  unsafe fn from_payload_static(payload: super::word::Word) -> Self {
+    let id = (payload.bits() >> 3) as usize;
+    Self(ChannelId(id))
+  }
+}
+
+impl ExtTyRegister<'_> for ChannelSender {
+  type With<'x> = Self;
 }

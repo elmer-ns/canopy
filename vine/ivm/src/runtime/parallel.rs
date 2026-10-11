@@ -11,14 +11,20 @@ use ivy::name::Table;
 
 use crate::{
   host::Host,
-  runtime::{InternalHostTrapFn, PairQueue, Runtime, Trap, port::Port},
+  runtime::{PairQueue, Runtime, Trap, channel::Channels, port::Port, trap::InternaTrapFn},
 };
 
 impl<'ivm> Runtime<'ivm, '_> {
-  pub fn normalize_parallel(&mut self, threads: usize, table: &mut Table, host: &Host<'ivm>) {
+  pub fn normalize_parallel(
+    &mut self,
+    threads: usize,
+    table: &mut Table,
+    host: &Host<'ivm>,
+    channels: &mut Channels<'ivm>,
+  ) {
     while let Some((a, b)) = self.active_fast.pop() {
       self.interact(a, b);
-      self.handle_traps(table, host, todo!());
+      self.handle_traps(table, host, todo!(), channels);
     }
 
     let shared = Vec::from_iter((0..threads).map(|_| Shared::default()));
@@ -35,7 +41,7 @@ impl<'ivm> Runtime<'ivm, '_> {
         s.spawn(move || Worker { ivm, shared, dispatch }.execute());
         WorkerHandle { shared }
       }));
-      Dispatch { active: workers, idle: vec![] }.execute(table, host);
+      Dispatch { active: workers, idle: vec![] }.execute(table, host, channels);
     });
 
     self.stats.time_clock += start.elapsed();
@@ -56,9 +62,7 @@ impl<'ivm> Runtime<'ivm, '_> {
   }
 }
 
-pub enum TrapReturn<'ivm> {
-  Host(Box<InternalHostTrapFn<'ivm>>),
-}
+pub struct TrapReturn<'ivm>(Box<InternaTrapFn<'ivm>>);
 
 #[derive(Default)]
 struct Msg<'ivm> {
@@ -127,10 +131,8 @@ impl<'ivm, 'ext> Worker<'ivm, 'ext, '_> {
       self.shared.condvar.wait_while(msg, |msg| msg.kind != MsgKind::TrapReturn).unwrap();
     debug_assert!(msg.traps.is_empty());
 
-    for t_return in msg.trap_returns.drain(..) {
-      match t_return {
-        TrapReturn::Host(internal) => (internal)(&mut self.ivm),
-      }
+    for TrapReturn(internal) in msg.trap_returns.drain(..) {
+      (internal)(&mut self.ivm)
     }
   }
 
@@ -192,7 +194,7 @@ struct Dispatch<'ivm, 'ext, 'w> {
 }
 
 impl<'ivm, 'ext> Dispatch<'ivm, 'ext, '_> {
-  fn execute(mut self, table: &mut Table, host: &Host<'ivm>) {
+  fn execute(mut self, table: &mut Table, host: &Host<'ivm>, channels: &mut Channels<'ivm>) {
     loop {
       let mut i = 0;
       let mut share_ready = false;
@@ -226,16 +228,9 @@ impl<'ivm, 'ext> Dispatch<'ivm, 'ext, '_> {
           debug_assert!(msg.trap_returns.is_empty());
 
           let mut traps = mem::take(&mut msg.traps);
-          for trap in traps.drain(..) {
-            match trap {
-              Trap::Host(external) => {
-                let internal = (external)(table, host, todo!());
-                msg.trap_returns.push(TrapReturn::Host(internal));
-              }
-              _ => {
-                todo!()
-              }
-            }
+          for Trap(external) in traps.drain(..) {
+            let internal = (external)(table, host, todo!(), channels);
+            msg.trap_returns.push(TrapReturn(internal));
           }
           msg.traps = traps;
 
