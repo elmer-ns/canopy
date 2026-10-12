@@ -20,7 +20,7 @@ use crate::{
   },
   program::Program,
   runtime::{
-    ParseResult, ResolveResult, Runtime,
+    Runtime,
     addr::Addr,
     channel::{ChannelReceiver, ChannelSender, Channels},
     ext::{Boxed, ExtTyCast, ExtTyCastStatic, ExtVal},
@@ -77,59 +77,34 @@ pub fn all<'ivm, R: Read, W: Write>(
 
 pub fn ivy<'ivm>() -> impl Register<Host<'ivm>> {
   (
-    ExtFn("ivm:ivy:parse", |host: &mut Host<'ivm>, table: &mut Table| {
-      let output_encoder =
-        <ParseResult<'ivm> as ExtOutput<'ivm, Result<FromRegister, ()>>>::register(host, table);
+    ExtFn(
+      "ivm:ivy:parse",
+      move |source: String,
+            table: &mut Table,
+            host: &Host<'ivm>,
+            _: &mut dyn TaskHandler<'ivm>,
+            _: &mut Channels<'ivm>| {
+        Parser::parse(table, &source)
+          .and_then(|nets| nets.to_flat_nets())
+          .map(|nets| {
+            let program = Program::new(host, table, &nets);
+            let handle = ProgramHandle::new(host.ivm.programs.push(Box::new(program)));
 
-      move |rt: &mut Runtime<'ivm, '_>, source: String, [output]: [Wire<'ivm>; 1]| {
-        // This clones the output encoder for every call of the ExtFn, so I might
-        // register it somewhere else instead (I just have to figure out some
-        // lifetime stuff I think)
-        let output_encoder = Box::new(output_encoder.clone());
-
-        rt.traps.host_fn(move |table, host, _, _| {
-          let program = {
-            Parser::parse(table, &source)
-              .and_then(|nets| nets.to_flat_nets())
-              .map(|nets| {
-                let program = Program::new(host, table, &nets);
-                let handle = ProgramHandle::new(host.ivm.programs.push(Box::new(program)));
-
-                handle
-              })
-              .map_err(|diag| diag.to_string())
-          };
-
-          move |rt| {
-            let output_val = (output_encoder)(rt, program);
-            rt.link_wire(output, Port::new_ext_val(output_val));
-          }
-        });
-      }
-    }),
-    ExtFn("ivm:program:resolve", move |host: &mut Host<'ivm>, table: &mut Table| {
+            handle
+          })
+          .map_err(|diag| diag.to_string())
+      },
+    ),
+    ExtFn("ivm:program:resolve", move |host: &mut Host<'ivm>, _: &mut Table| {
       host.register_ext_ty::<ProgramHandle>();
 
-      let output_encoder =
-        <ResolveResult<'ivm> as ExtOutput<'ivm, Result<FromRegister, ()>>>::register(host, table);
-
-      move |rt: &mut Runtime<'ivm, '_>,
-            (program, entry): (ProgramHandle<'ivm>, String),
-            [output]: [Wire<'ivm>; 1]| {
-        // This clones the output encoder for every call of the ExtFn, so I might
-        // register it somewhere else instead (I just have to figure out some
-        // lifetime stuff I think)
-        let output_encoder = Box::new(output_encoder.clone());
-
-        rt.traps.host_fn(move |table, _host, _, _| {
-          let name = table.add_path_name(&entry);
-          let graft = program.graft(name).ok_or_else(|| format!("missing Ivy entry '{}'", entry));
-
-          move |rt| {
-            let output_val = (output_encoder)(rt, graft);
-            rt.link_wire(output, Port::new_ext_val(output_val));
-          }
-        });
+      move |(program, entry): (ProgramHandle<'ivm>, String),
+            table: &mut Table,
+            _: &Host<'ivm>,
+            _: &mut dyn TaskHandler<'ivm>,
+            _: &mut Channels<'ivm>| {
+        let name = table.add_path_name(&entry);
+        program.graft(name).ok_or_else(|| format!("missing Ivy entry '{}'", entry))
       }
     }),
     ExtFn("ivm:graft:invoke", move |host: &mut Host<'ivm>, _table: &mut Table| {

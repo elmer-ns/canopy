@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, sync::Arc};
 
 use ivy::name::Table;
 
@@ -135,7 +135,6 @@ where
   F: Fn(I, &mut Table, &Host<'ivm>, &mut dyn TaskHandler<'ivm>, &mut Channels<'ivm>) -> O
     + Send
     + Sync
-    + Copy
     + 'ivm,
 {
   fn register(
@@ -146,15 +145,18 @@ where
   + Live<'ivm>
   + Fn(&mut Runtime<'ivm, '_>, [super::ext::ExtVal<'ivm>; IN], [super::wire::Wire<'ivm>; ON]) {
     let handle_inputs = I::register(host, table);
-    let handle_outputs = O::register(host, table);
+    let handle_outputs = Arc::new(O::register(host, table));
+
+    let trap_fn = Arc::new(self);
 
     move |rt, inputs, wires| {
       let Ok(inputs) = handle_inputs(rt, inputs) else { return error(rt, wires) };
 
       let handle_outputs = handle_outputs.clone();
+      let trap_fn = trap_fn.clone();
 
       rt.traps.host_fn(move |table, host, task_handler, channels| {
-        let outputs = self(inputs, table, host, task_handler, channels);
+        let outputs = trap_fn(inputs, table, host, task_handler, channels);
 
         move |rt| {
           handle_outputs(rt, outputs, wires);

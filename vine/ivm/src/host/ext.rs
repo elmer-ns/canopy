@@ -261,8 +261,7 @@ impl<'ivm, const N: usize, T: ExtOutputs<'ivm, N, W>, W> ExtOutputs<'ivm, N, Res
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm, N, T, W> + Live<'ivm> + Clone + Fn(&mut Rt<'ivm, '_>, Self, [Wire<'ivm>; N])
-  {
+  ) -> impl use<'ivm, N, T, W> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self, [Wire<'ivm>; N]) {
     let handle_outputs = T::register(host, table);
     move |rt, result, wires| {
       let Ok(outputs) = result else { return error(rt, wires) };
@@ -421,7 +420,7 @@ pub trait ExtOutputs<'ivm, const N: usize, W>: Sized {
   fn register(
     host: &mut Host<'ivm>,
     table: &mut Table,
-  ) -> impl use<'ivm, N, Self, W> + Live<'ivm> + Clone + Fn(&mut Rt<'ivm, '_>, Self, [Wire<'ivm>; N]);
+  ) -> impl use<'ivm, N, Self, W> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self, [Wire<'ivm>; N]);
 }
 
 macro_rules! impl_variadic {
@@ -445,7 +444,7 @@ macro_rules! impl_variadic {
       fn register(
         host: &mut Host<'ivm>,
         table: &mut Table,
-      ) -> impl use<'ivm, $($T, $T_,)*> + Live<'ivm> + Clone + Fn(&mut Rt<'ivm, '_>, Self, [Wire<'ivm>; $N]) {
+      ) -> impl use<'ivm, $($T, $T_,)*> + Live<'ivm> + Fn(&mut Rt<'ivm, '_>, Self, [Wire<'ivm>; $N]) {
         $(let $T = $T::register(host, table);)*
         move |rt, ($($t),*), [$($t_),*]| {
           $(let $t = $T(rt, $t);)*
