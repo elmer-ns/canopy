@@ -8,13 +8,8 @@ use ivm::{
   host::{
     Host,
     ext::{ExtFn, ExtTyBoxed},
-  },
-  runtime::{
-    Runtime,
-    ext::Boxed,
-    port::{Port, Tag},
-    task::SingleThreadedTaskHandler,
-    wire::Wire,
+  }, runtime::{
+    Runtime, channel::Channels, ext::Boxed, port::{Port, Tag}, task::SingleThreadedTaskHandler, wire::Wire,
   },
 };
 use vine_util::register::Register;
@@ -38,8 +33,9 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     ty: Type,
     port: &mut Port<'ivm>,
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
   ) -> String {
-    let (new_port, string) = self._show(ty, replace(port, Port::ERASE), task_handler);
+    let (new_port, string) = self._show(ty, replace(port, Port::ERASE), task_handler, channels);
     *port = new_port;
     string.unwrap_or_else(|| format!("<{}>", self.types.show(&self.compiler.chart, ty)))
   }
@@ -49,6 +45,7 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     ty: Type,
     port: Port<'ivm>,
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
   ) -> (Port<'ivm>, Option<String>) {
     let (Some(show), Some(repl_show)) =
       (self.compiler.chart.builtins.show, self.compiler.chart.builtins.repl_show)
@@ -119,7 +116,7 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     let slot_ext_ty = self.host.get_ext_ty().unwrap();
     self.rt.link_wire(slot_, Port::new_ext_val(slot_ext_ty.wrap_static(Boxed::new(slot.clone()))));
 
-    self.rt.normalize((), self.table, self.host, task_handler);
+    self.rt.normalize((), self.table, self.host, task_handler, channels);
 
     let string = slot.0.lock().unwrap().take();
 

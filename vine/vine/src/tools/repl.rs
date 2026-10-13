@@ -1,14 +1,8 @@
 use std::{collections::HashMap, mem::take};
 
 use ivm::{
-  host::{Host, ext::common::IO},
-  program::Program,
-  runtime::{
-    Runtime,
-    ext::ExtTy,
-    port::{Port, Tag},
-    task::SingleThreadedTaskHandler,
-    wire::Wire,
+  host::{Host, ext::common::IO}, program::Program, runtime::{
+    Runtime, channel::Channels, ext::ExtTy, port::{Port, Tag}, task::SingleThreadedTaskHandler, wire::Wire,
   },
 };
 use ivy::name::{FromTable, Table};
@@ -120,6 +114,7 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     &mut self,
     input: &str,
     task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
   ) -> Result<(), ErrorGuaranteed> {
     let (span, command) = match self.parse_input(input) {
       Ok(command) => command,
@@ -135,13 +130,13 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
         println!("{HELP}");
       }
       ReplCommand::Scope => {
-        self.print_scope(task_handler);
+        self.print_scope(task_handler, channels);
       }
-      ReplCommand::Clear(vars) => self.run(span, vec![], vars, task_handler)?,
+      ReplCommand::Clear(vars) => self.run(span, vec![], vars, task_handler, channels)?,
       ReplCommand::Set(option) => match option {
         ReplOption::ShowScope(bool) => self.options.show_scope = bool,
       },
-      ReplCommand::Run(stmts) => self.run(span, stmts, vec![], task_handler)?,
+      ReplCommand::Run(stmts) => self.run(span, stmts, vec![], task_handler, channels)?,
     }
 
     Ok(())
@@ -153,6 +148,7 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     stmts: Vec<Stmt>,
     clear: Vec<Ident>,
     mut task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
   ) -> Result<(), ErrorGuaranteed> {
     let mut block = Block { span, stmts };
 
@@ -324,12 +320,12 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
 
     let name = self.table.add_path_name(format!(":<repl>:{}", self.line));
     self.rt.graft(self.program.graft(name).unwrap(), Port::new_wire(root));
-    self.rt.normalize((), self.table, self.host, &mut task_handler);
+    self.rt.normalize((), self.table, self.host, &mut task_handler, channels);
 
     let mut result = Port::new_wire(result);
-    let output = self.show(ty, &mut result, &mut task_handler);
+    let output = self.show(ty, &mut result, &mut task_handler, channels);
     self.rt.link_wire(destroy, result);
-    self.rt.normalize((), self.table, self.host, &mut task_handler);
+    self.rt.normalize((), self.table, self.host, &mut task_handler, channels);
 
     if output != "()" {
       println!("{output}");
@@ -347,15 +343,15 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     Ok((span, command))
   }
 
-  pub fn print_scope(&mut self, task_handler: &mut SingleThreadedTaskHandler<'ivm>) {
+  pub fn print_scope(&mut self, task_handler: &mut SingleThreadedTaskHandler<'ivm>, channels: &mut Channels<'ivm>) {
     for i in 0..self.scope.len() {
       let entry = &mut self.scope[i];
       let ident = entry.name.0.clone();
       let ty = entry.ty;
       let mut value = entry.value.take();
       let mut space = entry.space.take();
-      let value_str = value.as_mut().map(|port| self.show(ty, port, task_handler));
-      let space_str = space.as_mut().map(|port| self.show(ty.inverse(), port, task_handler));
+      let value_str = value.as_mut().map(|port| self.show(ty, port, task_handler, channels));
+      let space_str = space.as_mut().map(|port| self.show(ty.inverse(), port, task_handler, channels));
       let entry = &mut self.scope[i];
       entry.value = value;
       entry.space = space;

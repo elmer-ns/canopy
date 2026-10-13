@@ -38,12 +38,6 @@ use crate::{
   },
 };
 
-//pub(crate) type Encoder<'ivm, T> = Box<dyn Fn(&mut Runtime<'ivm, '_>, T) ->
-// ExtVal<'ivm> + Send + Sync + 'ivm>;
-
-pub(crate) type ParseResult<'ivm> = Result<ProgramHandle<'ivm>, String>;
-pub(crate) type ResolveResult<'ivm> = Result<GraftHandle<'ivm>, String>;
-
 pub(crate) struct PairQueue<'ivm> {
   pairs: VecDeque<(Port<'ivm>, Port<'ivm>)>,
 }

@@ -80,8 +80,6 @@ struct Shared<'ivm, 'ext> {
   condvar: Condvar,
 }
 
-type Pairs<'ivm> = Vec<(Port<'ivm>, Port<'ivm>)>;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum MsgKind {
   #[default]
