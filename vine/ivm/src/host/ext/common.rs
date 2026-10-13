@@ -32,30 +32,6 @@ use crate::{
   },
 };
 
-pub trait ExtEncodeFn<'ivm, W, O: ExtOutput<'ivm, W>>: Live<'ivm> {
-  fn run(&self, rt: &mut Runtime<'ivm, '_>) -> O;
-  fn clone_box(&self) -> Box<dyn ExtEncodeFn<'ivm, W, O>>;
-}
-
-impl<'ivm, W, O: ExtOutput<'ivm, W>, F> ExtEncodeFn<'ivm, W, O> for F
-where
-  F: Live<'ivm> + Clone + Fn(&mut Runtime<'ivm, '_>) -> O,
-{
-  fn run(&self, rt: &mut Runtime<'ivm, '_>) -> O {
-    self(rt)
-  }
-
-  fn clone_box(&self) -> Box<dyn ExtEncodeFn<'ivm, W, O>> {
-    Box::new(<Self as Clone>::clone(&self))
-  }
-}
-
-impl<'ivm, W: 'ivm, O: 'ivm + ExtOutput<'ivm, W>> Clone for Box<dyn ExtEncodeFn<'ivm, W, O>> {
-  fn clone(&self) -> Self {
-    self.as_ref().clone_box()
-  }
-}
-
 pub fn all<'ivm, R: Read, W: Write>(
   args: &'ivm [String],
   stdin: impl Copy + Fn() -> R + Send + Sync + 'ivm,
