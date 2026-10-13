@@ -1,28 +1,35 @@
 
 type Sender[T];
-type Reciever[T];
+type Receiver[T];
 
-impl : Ext[Sender] = safe Ext::identity;
-impl : Ext[Reciever] = safe Ext::identity;
+impl ext_sender[T; Ext[T]]: Ext[Sender[T]] = safe Ext::identity;
+impl ext_receiver[T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
 
-pub impl : Fork[Sender] {
-  fn .fork(self: &Sender) -> Sender {
-    let (a, b) = safe $ivy { ${*self as Ext} = vi:ext#1[ivm:channel:sender:duplicate](^1 ^2) };
+pub impl [T; Ext[T]]: Fork[Sender[T]] {
+  fn fork(self: &Sender[T]) -> Sender[T] {
+    let cloned = safe $ivy { ${self} = vi:ext#2[ivm:channel:sender:duplicate](^0 ${~self}) };
 
-    *self = a;
-
-    return b;
+    return cloned;
   }
 }
 
-pub fn channel[T; Ext[T]]() -> (Sender[T], Reciever[T]) {
-  // todo
+pub fn channel[T; Ext[T]]() -> (Sender[T], Receiver[T]) {
+  safe $ivy { ivm:nil = vi:ext#1[ivm:channel:create](^0 ^1) }
 }
 
 pub fn .send[T; Ext[T]](sender: &Sender[T], value: T) {
-  // todo
+  safe $ivy { ${sender} = vi:ext#1[ivm:channel:send](${value} ${~sender})};
 }
 
-pub fn .recv[T; Ext[T]](reciever: &Reciever[T]) -> Option[T] {
-  // todo
+pub fn .recv[T; Ext[T]](receiver: &Receiver[T]) -> Option[T] {
+  let result: Result[Ext[T], ()] = safe $ivy { ${receiver} = vi:ext#1[ivm:channel:recv](^0 ${~receiver}) };
+
+  match result {
+    Ok(value) {
+      Some(value as T)
+    }
+    Err(_) {
+      None()
+    }
+  }
 }

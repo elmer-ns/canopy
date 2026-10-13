@@ -168,6 +168,7 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut dyn TaskHandler<'ivm>,
        channels: &mut Channels<'ivm>| {
         channels.get_channel_mut(id).unwrap().send(value);
+        ChannelSender(id)
       },
     ),
     ExtFn(
@@ -177,11 +178,13 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &Host<'ivm>,
        _: &mut dyn TaskHandler<'ivm>,
        channels: &mut Channels<'ivm>| {
-        channels.get_channel_mut(id).unwrap().recv().ok_or(Nil)
+        let value = channels.get_channel_mut(id).unwrap().recv().ok_or(Nil);
+
+        (value, ChannelReceiver(id))
       },
     ),
     ExtFn(
-      "ivm:channel:sender:duplicate",
+      "ivm:channel:sender:fork",
       |ChannelSender(id),
        _: &mut Table,
        _: &Host<'ivm>,
