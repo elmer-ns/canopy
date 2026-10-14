@@ -1,6 +1,4 @@
 
-use #root::util::erase;
-
 pub type Task[O];
 pub impl [O; Ext[O]]: Ext[Task[O]] = safe Ext::identity;
 
@@ -10,9 +8,7 @@ pub enum TaskPoll[O] {
 }
 
 pub fn spawn_task[I, O; Ext[I], Ext[O]](graft: Graft, input: I) -> Task[O] {
-  safe $ivy {
-    ${graft as Ext} = vi:ext#2[ivm:task:spawn](${input as Ext} ^)
-  }
+  safe $ivy { ${graft as Ext} = vi:ext#2[ivm:task:spawn](${input as Ext} ^) }
 }
 
 pub fn .poll[O; Ext[O]](task: Task[O], budget: N32) -> TaskPoll[O] {
