@@ -2,5 +2,5 @@
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../.."
 
-exec vinedev run "${PROJECT_ROOT}/kernel/main.vi" --no-stats
+exec vinedev run "${PROJECT_ROOT}/kernel" --no-stats \
     -- "$@"

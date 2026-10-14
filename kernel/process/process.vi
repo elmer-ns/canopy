@@ -1,0 +1,26 @@
+
+pub struct Process({ id: ProcessId, task: Task });
+pub struct* ProcessId({ generation: N32, index: N32 });
+
+pub struct Processes({ processes: List[{process: Option[Process], generation: N32}]], empty_indices: List[N32] });
+
+pub struct ProcessInput();
+pub struct ProcessOutput();
+
+pub fn .spawn_process(&self: &Processes, graft: Graft, input: ProcessInput) -> ProcessId {
+  let (index, generation) = if self.empty_indices.pop_back() is Some(index) {
+    let (process, generation) = processes.at(index);
+
+    if process is Some(_) {
+        error("incorrect generational indices for processes")
+    }
+
+    (index, generation)
+  } else {
+    let index = self.processes.len();
+
+    (index, 0)
+  };
+
+  let task = spawn_task[ProcessInput, ProcessOutput](graft);
+}

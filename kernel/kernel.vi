@@ -1,0 +1,10 @@
+
+pub mod lib;
+
+use lib::generational::GenArray;
+
+pub fn main(&io: &IO) {
+  let gen = GenArray::new[String]();
+
+  io.println("Hello, world!");
+}

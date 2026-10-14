@@ -1,0 +1,9 @@
+
+pub mod generational;
+
+use #root::util::erase;
+
+/// Safety: 'option' must be 'None'
+pub unsafe fn erase_none[T](option: Option[T]) {
+  erase(option)
+}
