@@ -1,5 +1,5 @@
 
-use #root::{data::Array, debug::error};
+use #root::data::Array;
 
 pub struct* GenArray[T](
   { generations: Array[N32], values: Array[Option[T]], free: List[N32], len: N32 }
@@ -73,19 +73,28 @@ pub mod GenArray {
     self.len
   }
 
-  pub fn try_drop[T](self: GenArray[T]) -> Option[GenArray[T]] {
-    if self.len() == 0 {
-      let GenArray({ generations, values, free, len }) = self;
+  pub fn .for_each[T, F*; fn F(T)](self: GenArray[T], f: F) {
+    let GenArray({ generations, values, free, len }) = self;
 
-      // Note that the array should be empty, and thus this for_each should do nothing except please the type system
-      values.for_each(fn* (value) {
-        error("GenArray try_drop is erasing a linear value");
-        safe erase(value)
-      });
+    values.for_each(fn* (option) {
+      if option is Some(value) {
+        f(value)
+      }
+    })
+  }
 
-      None()
-    } else {
-      Some(self)
-    }
+  pub fn map_unordered[T, U, F*; fn F(T) -> U](
+    GenArray({ generations, values, free, len }): GenArray[T],
+    f: F,
+  ) -> GenArray[U] {
+    let values = values.map_unordered(fn* (option) {
+      if option is Some(value) {
+        Some(f(value))
+      } else {
+        None()
+      }
+    });
+
+    GenArray({ generations, values, free, len })
   }
 }

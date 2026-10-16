@@ -1,6 +1,6 @@
 
 use lib::generational::{GenArray, GenIndex};
-use #root::Ext;
+use #root::{Ext, debug::error, util::erase};
 
 pub struct Process({ task: Task[ProcessOutput] });
 pub struct* ProcessId(GenIndex);
@@ -13,10 +13,14 @@ pub mod Processes {
   }
 
   pub fn .try_drop(Processes(array): Processes) -> Option[Processes] {
-    if GenArray::try_drop(array) is Some(array) {
-      Some(Processes(array))
-    } else {
+    if array.len() == 0 {
+      array.for_each(fn* (value) {
+        error("Processes::try_drop is erasing a potentially non-linear value");
+        safe erase(value)
+      })
       None()
+    } else {
+      Some(Processes(array))
     }
   }
 }
