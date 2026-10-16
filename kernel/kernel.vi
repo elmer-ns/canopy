@@ -1,10 +1,15 @@
 
 pub mod lib;
+pub mod process;
 
-use lib::generational::GenArray;
+use process::Processes;
 
 pub fn main(&io: &IO) {
-  let gen = GenArray::new[String]();
+  let processes = Processes::new();
 
   io.println("Hello, world!");
+
+  while processes.try_drop() is Some(p) {
+    processes = p;
+  }
 }

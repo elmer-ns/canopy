@@ -1,26 +1,38 @@
 
-pub struct Process({ id: ProcessId, task: Task });
-pub struct* ProcessId({ generation: N32, index: N32 });
+use lib::generational::{GenArray, GenIndex};
+use #root::Ext;
 
-pub struct Processes({ processes: List[{process: Option[Process], generation: N32}]], empty_indices: List[N32] });
+pub struct Process({ task: Task[ProcessOutput] });
+pub struct* ProcessId(GenIndex);
+
+pub struct Processes(GenArray[Process]);
+
+pub mod Processes {
+  pub fn new() -> Processes {
+    Processes(GenArray::new())
+  }
+
+  pub fn .try_drop(Processes(array): Processes) -> Option[Processes] {
+    if GenArray::try_drop(array) is Some(array) {
+      Some(Processes(array))
+    } else {
+      None()
+    }
+  }
+}
 
 pub struct ProcessInput();
 pub struct ProcessOutput();
 
+pub impl ext_pinput: Ext[ProcessInput] = Ext::struct_;
+pub impl ext_poutput: Ext[ProcessOutput] = Ext::struct_;
+
 pub fn .spawn_process(&self: &Processes, graft: Graft, input: ProcessInput) -> ProcessId {
-  let (index, generation) = if self.empty_indices.pop_back() is Some(index) {
-    let (process, generation) = processes.at(index);
+  let task = spawn_task[ProcessInput, ProcessOutput](graft, input);
 
-    if process is Some(_) {
-        error("incorrect generational indices for processes")
-    }
+  let process = Process({ task });
 
-    (index, generation)
-  } else {
-    let index = self.processes.len();
+  let index = self!.insert(process);
 
-    (index, 0)
-  };
-
-  let task = spawn_task[ProcessInput, ProcessOutput](graft);
+  ProcessId(index)
 }

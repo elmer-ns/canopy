@@ -1,5 +1,5 @@
 
-use #root::data::Array;
+use #root::{data::Array, debug::error};
 
 pub struct* GenArray[T](
   { generations: Array[N32], values: Array[Option[T]], free: List[N32], len: N32 }
@@ -12,7 +12,7 @@ pub mod GenArray {
     GenArray({ generations: Array::empty, values: Array::empty, free: List::empty, len: 0 })
   }
 
-  pub fn insert[T](&self: &GenArray[T], value: T) -> GenIndex {
+  pub fn .insert[T](&self: &GenArray[T], value: T) -> GenIndex {
     let (index, generation) = if self.free.pop_front() is Some(index) {
       let old_value = replace(self.values.at(index).assume(), Some(value));
 
@@ -33,7 +33,7 @@ pub mod GenArray {
     GenIndex({ index, generation })
   }
 
-  pub fn remove[T](&self: &GenArray[T], index: GenIndex) -> Option[T] {
+  pub fn .remove[T](&self: &GenArray[T], index: GenIndex) -> Option[T] {
     if index.index >= self.values.len() {
       return None();
     }
@@ -44,7 +44,7 @@ pub mod GenArray {
     {
       let gen = self.generations.at(index.index).assume();
 
-      if *gen < N32::max {
+      if *gen < N32::maximum {
         self.free.push_back(index.index);
         *gen += 1;
       }
@@ -57,7 +57,7 @@ pub mod GenArray {
     }
   }
 
-  pub fn at[T](&self: &GenArray[T], index: GenIndex) -> Option[&T] {
+  pub fn .at[T](&self: &GenArray[T], index: GenIndex) -> Option[&T] {
     if index.index >= self.values.len() {
       return None();
     }
@@ -69,7 +69,23 @@ pub mod GenArray {
     }
   }
 
-  pub fn len[T](&self: &GenArray[T]) -> N32 {
+  pub fn .len[T](&self: &GenArray[T]) -> N32 {
     self.len
+  }
+
+  pub fn try_drop[T](self: GenArray[T]) -> Option[GenArray[T]] {
+    if self.len() == 0 {
+      let GenArray({ generations, values, free, len }) = self;
+
+      // Note that the array should be empty, and thus this for_each should do nothing except please the type system
+      values.for_each(fn* (value) {
+        error("GenArray try_drop is erasing a linear value");
+        safe erase(value)
+      });
+
+      None()
+    } else {
+      Some(self)
+    }
   }
 }
