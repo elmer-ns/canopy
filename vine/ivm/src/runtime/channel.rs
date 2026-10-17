@@ -12,7 +12,7 @@ pub struct ChannelReceiver(pub ChannelId);
 pub struct ChannelSender(pub ChannelId);
 
 #[derive(Debug, Clone, Copy)]
-pub struct ChannelId(usize);
+pub struct ChannelId(pub(crate) usize);
 
 pub struct Channel<'ivm> {
   pub(crate) receiver: bool,

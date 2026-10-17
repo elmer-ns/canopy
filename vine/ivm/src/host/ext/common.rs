@@ -4,6 +4,7 @@ use std::{
   io::{self, ErrorKind, Read, Write},
   marker::PhantomData,
   mem::transmute,
+  println,
 };
 
 use ivy::{name::Table, text::parser::Parser};
@@ -22,7 +23,7 @@ use crate::{
   runtime::{
     Runtime,
     addr::Addr,
-    channel::{ChannelReceiver, ChannelSender, Channels},
+    channel::{ChannelId, ChannelReceiver, ChannelSender, Channels},
     ext::{Boxed, ExtTyCast, ExtTyCastStatic, ExtVal},
     graft::Graft,
     port::{Port, Tag},
@@ -38,6 +39,7 @@ pub fn all<'ivm, R: Read, W: Write>(
   stdout: impl Copy + Fn() -> W + Send + Sync + 'ivm,
 ) -> impl Register<Host<'ivm>> {
   (
+    other(),
     ivy(),
     tasks(),
     channels(),
@@ -48,6 +50,18 @@ pub fn all<'ivm, R: Read, W: Write>(
     io_args(args),
     io_error(),
     io_file(),
+  )
+}
+
+pub fn other<'ivm>() -> impl Register<Host<'ivm>> {
+  (
+    ExtFn("ivm:ext:inspect", |rt: &mut Runtime<'ivm, '_>, ext: ExtVal<'ivm>| {
+      println!("INSPECT EXT: {:?}", ext)
+    }),
+    ExtFn("ivm:wire:inspect", |rt: &mut Runtime<'ivm, '_>, Nil, [w]: [Wire<'ivm>; 1]| {
+      println!("INSPECT WIRE: {:?}", w);
+      println!("INSPECT WIRE - FOLLOW: {:?}", rt.follow(Port::new_wire(w)).tag());
+    }),
   )
 }
 
@@ -166,7 +180,10 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut Table,
        _: &Host<'ivm>,
        _: &mut dyn TaskHandler<'ivm>,
-       channels: &mut Channels<'ivm>| {
+       channels: &mut Channels<'ivm>|
+       -> ChannelSender {
+        println!("seeeend: {:?}", id);
+
         channels.get_channel_mut(id).unwrap().send(value);
         ChannelSender(id)
       },
@@ -177,8 +194,13 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut Table,
        _: &Host<'ivm>,
        _: &mut dyn TaskHandler<'ivm>,
-       channels: &mut Channels<'ivm>| {
+       channels: &mut Channels<'ivm>|
+       -> (Result<ExtVal<'ivm>, Nil>, ChannelReceiver) {
+        println!("recv!");
+
         let value = channels.get_channel_mut(id).unwrap().recv().ok_or(Nil);
+
+        println!("recv value: {:?}", value);
 
         (value, ChannelReceiver(id))
       },
@@ -189,7 +211,8 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut Table,
        _: &Host<'ivm>,
        _: &mut dyn TaskHandler<'ivm>,
-       channels: &mut Channels<'ivm>| {
+       channels: &mut Channels<'ivm>|
+       -> (ChannelSender, ChannelSender) {
         channels.get_channel_mut(id).unwrap().sender_count += 1;
         (ChannelSender(id), ChannelSender(id))
       },
@@ -233,7 +256,11 @@ pub fn fundamental<'ivm>() -> impl Register<Host<'ivm>> {
       |rt: &mut Runtime<'ivm, '_>,
        (index, branches): (u32, Branches<'ivm>),
        [wire]: [Wire<'ivm>; 1]| {
-        let Some(branch) = branches.0.get(index as usize) else { return error(rt, [wire]) };
+        let Some(branch) = branches.0.get(index as usize) else {
+          println!("branch. {}/{} fail", index, branches.0.len());
+          return error(rt, [wire]);
+        };
+
         let graft = Port::new_graft(unsafe { &**branch });
         rt.link_wire(wire, graft);
       },
@@ -403,6 +430,7 @@ impl<'ivm> ExtTyCastStatic<'ivm> for IO {
   }
 }
 
+#[derive(Debug)]
 pub struct Nil;
 
 impl<'ivm> ExtTyRegister<'ivm> for Nil {

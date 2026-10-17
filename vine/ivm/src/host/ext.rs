@@ -1,7 +1,8 @@
 use std::{
-  any::TypeId,
+  any::{TypeId, type_name},
   marker::PhantomData,
   mem::{ManuallyDrop, transmute_copy},
+  println,
 };
 
 use ivy::name::{NameId, Table};
@@ -43,10 +44,12 @@ impl<'ivm> Host<'ivm> {
   }
 
   pub fn register_ext_ty<T: ExtTyRegister<'ivm>>(&mut self) -> ExtTy<'ivm, T> {
-    let id = *self
-      .ext_types_lookup
-      .entry(TypeId::of::<T::With<'static>>())
-      .or_insert_with(|| self.extrinsics.new_ext_ty::<T>().id());
+    let id = *self.ext_types_lookup.entry(TypeId::of::<T::With<'static>>()).or_insert_with(|| {
+      let ty = self.extrinsics.new_ext_ty::<T>().id();
+      println!("register {:?}: {}", ty, type_name::<T>());
+      ty
+    });
+
     unsafe { ExtTy::new_unchecked(id) }
   }
 

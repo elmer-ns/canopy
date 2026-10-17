@@ -1,3 +1,5 @@
+use std::{any::Any, println};
+
 use crate::runtime::{
   Runtime,
   port::{Port, PortRef, Tag},
@@ -26,6 +28,14 @@ impl<'ivm> Runtime<'ivm, '_> {
           || (b.tag() == ExtVal && !unsafe { b.as_ext_val() }.ty_id().is_copy())
         {
           self.flags.ext_erase = true;
+          println!(
+            "illegal erase! for ty: {:?}",
+            if a.tag() == ExtVal {
+              unsafe { a.as_ext_val() }.ty_id()
+            } else {
+              unsafe { b.as_ext_val() }.ty_id()
+            }
+          );
         }
         self.stats.erase += 1
       }
@@ -96,6 +106,7 @@ impl<'ivm> Runtime<'ivm, '_> {
       sym!((ExtVal, n), (Comb, b)) => {
         let x = unsafe { n.as_ext_val() };
         if !x.ty_id().is_copy() {
+          println!("illegal copy! for ty: {:?}", x.ty_id());
           self.flags.ext_copy = true;
           self.copy(Port::ERASE, b);
         } else {
@@ -103,7 +114,8 @@ impl<'ivm> Runtime<'ivm, '_> {
         }
       }
       sym!((ExtFn, f), (ExtVal, v)) => self.call(f, v),
-      ((_ta, a), (_tb, b)) => {
+      ((ta, a), (tb, b)) => {
+        println!("invalid interaction between {:?} and {:?}", ta, tb);
         self.flags.invalid_interaction = true;
         self.link(a, Port::ERASE);
         self.link(b, Port::ERASE);

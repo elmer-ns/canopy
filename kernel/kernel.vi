@@ -1,13 +1,35 @@
 
 pub mod lib;
 pub mod process;
+pub mod ipc;
 
 use process::Processes;
+use ipc::stream::{stream, StreamRx, StreamTx};
+
+pub fn io_loop(&io: &IO, &rx: &StreamRx[Char]) {
+  while io.forever() {
+    io.println("may read");
+    if rx.read() is Some(value) {
+      io.print_char(value);
+    }
+  }
+}
 
 pub fn main(&io: &IO) {
+  //debug::log("MAIN");
+
   let processes = Processes::new();
 
-  io.println("Hello, world!");
+  //io.println("Hello, world!");
+
+  let (tx, rx) = stream[Char]();
+
+  tx.send('H');
+  //tx.write("Hello, world!".iter());
+
+  //if rx.read() is Some(value) {}
+
+  //io_loop(&io, &rx)
 
   while processes.try_drop() is Some(p) {
     processes = p;

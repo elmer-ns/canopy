@@ -1,0 +1,43 @@
+
+use #root::{
+  Channel::{
+    Receiver,
+    Sender,
+    channel,
+    drop_receiver,
+    drop_sender,
+    ext_receiver,
+    ext_sender,
+    fork_sender,
+  },
+  Ext,
+  data::Iterator,
+};
+
+pub struct* StreamTx[T](Sender[T]);
+pub struct? StreamRx[T](Receiver[T]);
+
+pub impl ext_streamtx[T; Ext[T]]: Ext[StreamTx[T]] = Ext::struct_;
+pub impl ext_streamrx[T; Ext[T]]: Ext[StreamRx[T]] = Ext::struct_;
+
+pub fn stream[T; Ext[T]]() -> (StreamTx[T], StreamRx[T]) {
+  let (sender, receiver) = channel[T]();
+
+  (StreamTx(sender), StreamRx(receiver))
+}
+
+pub mod StreamTx {
+  pub fn .send[T; Ext[T]](&self: &StreamTx[T], value: T) {
+    self!.send(value);
+  }
+
+  pub fn .write[T, I; Ext[T], Iterator[I, T]](&self: &StreamTx[T], data: I) {
+    data.for_each(fn* (value) { self!.send(value) });
+  }
+}
+
+pub mod StreamRx {
+  pub fn .read[T; Ext[T]](&self: &StreamRx[T]) -> Option[T] {
+    self!.recv()
+  }
+}

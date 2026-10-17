@@ -334,8 +334,14 @@ impl<'ivm, T> ExtTyCastStatic<'ivm> for Boxed<T> {
 /// The highest bit specifies whether it is copyable. If a non-copyable
 /// [`ExtVal`] is copied or erased during reduction, an error flag will
 /// be set on the [`IVM`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ExtTyId<'ivm>(u16, PhantomData<&'ivm mut &'ivm ()>);
+
+impl Debug for ExtTyId<'_> {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.debug_tuple("ExtTyId").field(&self.0).finish()
+  }
+}
 
 impl<'ivm> ExtTyId<'ivm> {
   const COPY_BIT: u16 = 0x8000;

@@ -1,35 +1,66 @@
 
-type Sender[T];
-type Receiver[T];
+pub type Sender[T];
+pub type Receiver[T];
 
-impl ext_sender[T; Ext[T]]: Ext[Sender[T]] = safe Ext::identity;
-impl ext_receiver[T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
+pub impl ext_sender[T; Ext[T]]: Ext[Sender[T]] = safe Ext::identity;
+pub impl ext_receiver[T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
 
-pub impl [T; Ext[T]]: Fork[Sender[T]] {
+pub impl fork_sender[T]: Fork[Sender[T]] {
   fn fork(self: &Sender[T]) -> Sender[T] {
-    let cloned = safe $ivy { ${self} = vi:ext#2[ivm:channel:sender:duplicate](^0 ${~self}) };
+    let cloned = safe $ivy { ${self} = vi:ext#1[ivm:channel:sender:fork](^0 ${~self}) };
 
     return cloned;
   }
 }
 
+pub impl drop_sender[T]: Drop[Sender[T]] {
+  fn drop(self: Sender[T]) {
+    safe $ivy { ${self} = vi:ext#1[ivm:channel:sender:drop] }
+  }
+}
+
+pub impl drop_receiver[T; Drop[T]]: Drop[Receiver[T]] {
+  fn drop(self: Receiver[T]) {
+    safe $ivy { ${self} = vi:ext#1[ivm:channel:receiver:drop] }
+  }
+}
+
 pub fn channel[T; Ext[T]]() -> (Sender[T], Receiver[T]) {
-  safe $ivy { ivm:nil = vi:ext#1[ivm:channel:create](^0 ^1) }
+  let (sender, receiver): (Sender[T], Receiver[T]) = safe $ivy {
+    ivm:nil = vi:ext#1[ivm:channel:create](^0 ^1)
+  };
+
+  (sender, receiver)
 }
 
-pub fn .send[T; Ext[T]](sender: &Sender[T], value: T) {
-  safe $ivy { ${sender} = vi:ext#1[ivm:channel:send](${value} ${~sender})};
+pub mod Sender {
+  pub fn .send[T; Ext[T]](&sender: &Sender[T], value: T) {
+    safe $ivy { ${sender} = vi:ext#1[ivm:ext:inspect] };
+    safe $ivy { ${value} = vi:ext#1[ivm:ext:inspect] };
+    //safe $ivy { ${sender} = vi:ext#2[ivm:channel:send](${value} ${~sender}) };
+  }
 }
 
-pub fn .recv[T; Ext[T]](receiver: &Receiver[T]) -> Option[T] {
-  let result: Result[Ext[T], ()] = safe $ivy { ${receiver} = vi:ext#1[ivm:channel:recv](^0 ${~receiver}) };
+pub mod Receiver {
+  pub fn .recv[T; Ext[T]](receiver: &Receiver[T]) -> Option[T] {
+    debug::log("recv");
 
-  match result {
-    Ok(value) {
-      Some(value as T)
-    }
-    Err(_) {
-      None()
+    let result: Ext[Result[Ext[T], ()]] = safe $ivy {
+      ${receiver} = vi:ext#1[ivm:channel:recv](^0 ${~receiver})
+    };
+    let result = result as Result[Ext[T], ()];
+
+    debug::log("recvd");
+
+    match result {
+      Ok(value) {
+        debug::log("some");
+        Some(value as T)
+      }
+      Err(_) {
+        debug::log("none");
+        None()
+      }
     }
   }
 }

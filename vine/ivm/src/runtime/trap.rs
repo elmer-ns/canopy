@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, sync::Arc};
+use std::{marker::PhantomData, println, sync::Arc};
 
 use ivy::name::Table;
 
@@ -150,7 +150,10 @@ where
     let trap_fn = Arc::new(self);
 
     move |rt, inputs, wires| {
-      let Ok(inputs) = handle_inputs(rt, inputs) else { return error(rt, wires) };
+      let Ok(inputs) = handle_inputs(rt, inputs) else {
+        panic!("trap handle inputs - fail");
+        return error(rt, wires);
+      };
 
       let handle_outputs = handle_outputs.clone();
       let trap_fn = trap_fn.clone();
