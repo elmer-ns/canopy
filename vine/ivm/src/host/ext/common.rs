@@ -56,7 +56,8 @@ pub fn all<'ivm, R: Read, W: Write>(
 pub fn other<'ivm>() -> impl Register<Host<'ivm>> {
   (
     ExtFn("ivm:ext:inspect", |rt: &mut Runtime<'ivm, '_>, ext: ExtVal<'ivm>| {
-      println!("INSPECT EXT: {:?}", ext)
+      println!("INSPECT EXT: {:?}", ext);
+      ext
     }),
     ExtFn("ivm:wire:inspect", |rt: &mut Runtime<'ivm, '_>, Nil, [w]: [Wire<'ivm>; 1]| {
       println!("INSPECT WIRE: {:?}", w);
@@ -182,12 +183,16 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut dyn TaskHandler<'ivm>,
        channels: &mut Channels<'ivm>|
        -> ChannelSender {
-        println!("seeeend: {:?}", id);
+        //println!("send: {:?}", id);
 
         channels.get_channel_mut(id).unwrap().send(value);
         ChannelSender(id)
       },
     ),
+    ExtFn("ivm:channel:recv:fake", |_rt: &mut Runtime<'ivm, '_>, ChannelReceiver(id)| {
+      println!("recv, sending (Err(nil), ChannelReceiver(id))");
+      (Err::<ExtVal<'ivm>, Nil>(Nil), ChannelReceiver(id))
+    }),
     ExtFn(
       "ivm:channel:recv",
       |ChannelReceiver(id),
@@ -196,11 +201,11 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut dyn TaskHandler<'ivm>,
        channels: &mut Channels<'ivm>|
        -> (Result<ExtVal<'ivm>, Nil>, ChannelReceiver) {
-        println!("recv!");
+        //println!("recv!");
 
         let value = channels.get_channel_mut(id).unwrap().recv().ok_or(Nil);
 
-        println!("recv value: {:?}", value);
+        //println!("recv value: {:?}", value);
 
         (value, ChannelReceiver(id))
       },

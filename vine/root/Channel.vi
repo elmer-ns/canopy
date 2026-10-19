@@ -5,6 +5,13 @@ pub type Receiver[T];
 pub impl ext_sender[T; Ext[T]]: Ext[Sender[T]] = safe Ext::identity;
 pub impl ext_receiver[T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
 
+fn inspect_ext[T; Ext[T]](&value: &T) {
+  let out: Ext[T] = safe $ivy { ${value as Ext[T]} = vi:ext#1[ivm:ext:inspect](^) };
+  let out = out as T;
+
+  value = out;
+}
+
 pub impl fork_sender[T]: Fork[Sender[T]] {
   fn fork(self: &Sender[T]) -> Sender[T] {
     let cloned = safe $ivy { ${self} = vi:ext#1[ivm:channel:sender:fork](^0 ${~self}) };
@@ -35,30 +42,33 @@ pub fn channel[T; Ext[T]]() -> (Sender[T], Receiver[T]) {
 
 pub mod Sender {
   pub fn .send[T; Ext[T]](&sender: &Sender[T], value: T) {
-    safe $ivy { ${sender} = vi:ext#1[ivm:ext:inspect] };
-    safe $ivy { ${value} = vi:ext#1[ivm:ext:inspect] };
-    //safe $ivy { ${sender} = vi:ext#2[ivm:channel:send](${value} ${~sender}) };
+    //safe $ivy { ${sender} = vi:ext#1[ivm:ext:inspect] };
+    //safe $ivy { ${value} = vi:ext#1[ivm:ext:inspect] };
+    safe $ivy { ${sender} = vi:ext#2[ivm:channel:send](${value as Ext} ${~sender}) };
   }
 }
 
 pub mod Receiver {
-  pub fn .recv[T; Ext[T]](receiver: &Receiver[T]) -> Option[T] {
-    debug::log("recv");
+  pub fn .recv[T; Ext[T]](&receiver: &Receiver[T]) -> Option[T] {
+    //debug::log("recv");
 
     let result: Ext[Result[Ext[T], ()]] = safe $ivy {
-      ${receiver} = vi:ext#1[ivm:channel:recv](^0 ${~receiver})
+      ${receiver} = vi:ext#1[ivm:channel:recv](^ ${~receiver})
     };
     let result = result as Result[Ext[T], ()];
 
-    debug::log("recvd");
+    //inspect_ext(&result);
+    //inspect_ext(&receiver);
+
+    //debug::log("recvd");
 
     match result {
       Ok(value) {
-        debug::log("some");
+        //debug::log("some");
         Some(value as T)
       }
       Err(_) {
-        debug::log("none");
+        //debug::log("none");
         None()
       }
     }
