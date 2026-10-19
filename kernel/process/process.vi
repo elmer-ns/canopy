@@ -2,7 +2,12 @@
 use lib::generational::{GenArray, GenIndex};
 use #root::{Ext, debug::error, util::erase};
 
-pub struct Process({ task: Task[ProcessOutput] });
+enum StdIn {
+  Owned(StreamTx[Char]),
+  StdOut(ProcessId),
+}
+
+pub struct Process({ task: Task[ProcessOutput], stdin: StreamRx[Char] });
 pub struct* ProcessId(GenIndex);
 
 pub struct Processes(GenArray[Process]);

@@ -14,11 +14,60 @@ use #root::{
   data::Iterator,
 };
 
-pub struct* StreamTx[T](Sender[T]);
-pub struct? StreamRx[T](Receiver[T]);
+struct* StreamReaderBackend[T](
+  { requests: Receiver[StreamRxRequest], responses: Sender[StreamRxResponse[T]] }
+);
 
-pub impl ext_streamtx[T; Ext[T]]: Ext[StreamTx[T]] = Ext::struct_;
-pub impl ext_streamrx[T; Ext[T]]: Ext[StreamRx[T]] = Ext::struct_;
+struct* StreamWriterBackend[T](
+  { writes: Receiver[StreamWriteRequest[T]], responses: Sender[StreamWriteResponse] }
+);
+
+pub struct? StreamReader[T](Sender[StreamReadRequest], Receiver[StreamReadResponse[T]]);
+pub enum* StreamReadRequest {
+  Read(N32),
+}
+pub enum* StreamReadResponse[T] {
+  Data(List[T]),
+  End(),
+  Err(),
+}
+
+pub mod StreamReader {
+  pub fn new[T; Ext[T]]() -> (StreamReader[T], StreamReaderBackend[T]) {
+    let (s_req, r_req) = channel[StreamReadRequest]();
+    let (s_res, r_res) = channel[StreamReadResponse[T]]();
+
+    let reader = StreamReader(s_req, r_res);
+    let backend = StreamReaderBackend(r_req, s_res);
+  }
+
+  pub fn .read[T; Ext[T]](&self: &StreamReader[T], count: N32) -> StreamReadResponse[T] {
+    let StreamReader(req, res) = self;
+
+    req.send(StreamReadRequest::Read(count));
+
+    let response = loop {
+      if res.recv() is Some(response) {
+        break response;
+      }
+
+      continue;
+    };
+  }
+}
+
+pub struct* StreamWriter[T](StreamWriteRequest[T], Receiver[StreamWriteResponse]);
+pub enum* StreamWriteRequest[T] {
+  Data(List[T]),
+}
+pub enum* StreamWriteResponse {
+  Complete(),
+  Incomplete(List[T]),
+  Err(),
+}
+
+pub impl ext_writer[T; Ext[T]]: Ext[StreamReader[T]] = Ext::struct_;
+pub impl ext_writer[T; Ext[T]]: Ext[StreamWriter[T]] = Ext::struct_;
 
 pub fn stream[T; Ext[T]]() -> (StreamTx[T], StreamRx[T]) {
   let (sender, receiver) = channel[T]();
