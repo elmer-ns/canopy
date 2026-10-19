@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, println, sync::Arc};
+use std::{marker::PhantomData, sync::Arc};
 
 use ivy::name::Table;
 

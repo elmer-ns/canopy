@@ -24,7 +24,6 @@ mod interact;
 use ivy::name::Table;
 
 use crate::{
-  handle::{GraftHandle, ProgramHandle},
   host::Host,
   runtime::{
     allocator::Allocator,

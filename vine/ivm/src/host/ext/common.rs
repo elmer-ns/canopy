@@ -23,7 +23,7 @@ use crate::{
   runtime::{
     Runtime,
     addr::Addr,
-    channel::{ChannelId, ChannelReceiver, ChannelSender, Channels},
+    channel::{ChannelReceiver, ChannelSender, Channels},
     ext::{Boxed, ExtTyCast, ExtTyCastStatic, ExtVal},
     graft::Graft,
     port::{Port, Tag},
@@ -55,7 +55,7 @@ pub fn all<'ivm, R: Read, W: Write>(
 
 pub fn other<'ivm>() -> impl Register<Host<'ivm>> {
   (
-    ExtFn("ivm:ext:inspect", |rt: &mut Runtime<'ivm, '_>, ext: ExtVal<'ivm>| {
+    ExtFn("ivm:ext:inspect", |ext: ExtVal<'ivm>| {
       println!("INSPECT EXT: {:?}", ext);
       ext
     }),
@@ -130,8 +130,6 @@ pub fn tasks<'ivm>() -> impl Register<Host<'ivm>> {
 
         let boundary = unsafe { rt.new_node(Tag::Comb, 0) };
 
-        //println!("SPAWN: input={:?}", input);
-
         rt.traps.host_fn(move |_, _, task_handler, _| {
           let new_task = task_handler.new_task(boundary.2);
           move |rt| {
@@ -183,16 +181,10 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut dyn TaskHandler<'ivm>,
        channels: &mut Channels<'ivm>|
        -> ChannelSender {
-        //println!("send: {:?}", id);
-
         channels.get_channel_mut(id).unwrap().send(value);
         ChannelSender(id)
       },
     ),
-    ExtFn("ivm:channel:recv:fake", |_rt: &mut Runtime<'ivm, '_>, ChannelReceiver(id)| {
-      println!("recv, sending (Err(nil), ChannelReceiver(id))");
-      (Err::<ExtVal<'ivm>, Nil>(Nil), ChannelReceiver(id))
-    }),
     ExtFn(
       "ivm:channel:recv",
       |ChannelReceiver(id),
@@ -201,11 +193,7 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut dyn TaskHandler<'ivm>,
        channels: &mut Channels<'ivm>|
        -> (Result<ExtVal<'ivm>, Nil>, ChannelReceiver) {
-        //println!("recv!");
-
         let value = channels.get_channel_mut(id).unwrap().recv().ok_or(Nil);
-
-        //println!("recv value: {:?}", value);
 
         (value, ChannelReceiver(id))
       },
@@ -262,7 +250,6 @@ pub fn fundamental<'ivm>() -> impl Register<Host<'ivm>> {
        (index, branches): (u32, Branches<'ivm>),
        [wire]: [Wire<'ivm>; 1]| {
         let Some(branch) = branches.0.get(index as usize) else {
-          println!("branch. {}/{} fail", index, branches.0.len());
           return error(rt, [wire]);
         };
 

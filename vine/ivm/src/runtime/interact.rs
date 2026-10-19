@@ -1,4 +1,4 @@
-use std::{any::Any, println};
+use std::eprintln;
 
 use crate::runtime::{
   Runtime,
@@ -28,7 +28,7 @@ impl<'ivm> Runtime<'ivm, '_> {
           || (b.tag() == ExtVal && !unsafe { b.as_ext_val() }.ty_id().is_copy())
         {
           self.flags.ext_erase = true;
-          println!(
+          eprintln!(
             "illegal erase! for ty: {:?}",
             if a.tag() == ExtVal {
               unsafe { a.as_ext_val() }.ty_id()
@@ -106,7 +106,7 @@ impl<'ivm> Runtime<'ivm, '_> {
       sym!((ExtVal, n), (Comb, b)) => {
         let x = unsafe { n.as_ext_val() };
         if !x.ty_id().is_copy() {
-          println!("illegal copy! for ty: {:?}", x.ty_id());
+          eprintln!("illegal copy! for ty: {:?}", x.ty_id());
           self.flags.ext_copy = true;
           self.copy(Port::ERASE, b);
         } else {
@@ -115,7 +115,7 @@ impl<'ivm> Runtime<'ivm, '_> {
       }
       sym!((ExtFn, f), (ExtVal, v)) => self.call(f, v),
       ((ta, a), (tb, b)) => {
-        println!("invalid interaction between {:?} and {:?}", ta, tb);
+        eprintln!("invalid interaction between {:?} and {:?}", ta, tb);
         self.flags.invalid_interaction = true;
         self.link(a, Port::ERASE);
         self.link(b, Port::ERASE);
