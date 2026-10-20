@@ -4,9 +4,9 @@ pub mod process;
 pub mod ipc;
 
 use process::Processes;
-use ipc::stream::{stream, StreamRx, StreamTx};
+use ipc::stream::{stream, StreamReader, StreamWriter};
 
-pub fn io_loop(&io: &IO, &rx: &StreamRx[Char]) {
+pub fn io_loop(&io: &IO, &rx: &StreamWriterBackend[Char]) {
   let buffered = false;
 
   while io.forever() {
@@ -29,13 +29,11 @@ pub fn main(&io: &IO) {
 
   //io.println("Hello, world!");
 
-  let (tx, rx) = stream[Char]();
+  let (writer, writer_backend) = StreamWriter[Char]::new();
 
-  tx.write("Hello, world!".iter());
+  writer.write("Hello, world!".iter());
 
-  //if rx.read() is Some(value) {}
-
-  io_loop(&io, &rx)
+  io_loop(&io, &writer_backend)
 
   while processes.try_drop() is Some(p) {
     processes = p;
