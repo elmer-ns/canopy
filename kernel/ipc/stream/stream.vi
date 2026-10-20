@@ -16,17 +16,7 @@ use #root::{
   util::transmute,
 };
 
-struct StreamReaderBackend[T](
-  { requests: Receiver[StreamReadRequest], responses: Sender[StreamReadResponse[T]] }
-);
 pub struct StreamReader[T](Sender[StreamReadRequest], Receiver[StreamReadResponse[T]]);
-pub struct* StreamReadRequest(N32);
-pub enum* StreamReadResponse[T] {
-  Data(List[T]),
-  End(),
-  Err(),
-}
-
 pub mod StreamReader {
   pub fn new[T; Ext[T]]() -> (StreamReader[T], StreamReaderBackend[T]) {
     let (s_req, r_req) = channel[StreamReadRequest]();
@@ -57,18 +47,22 @@ pub mod StreamReader {
   }
 }
 
-pub struct StreamWriter[T](Sender[StreamWriteRequest[T]], Receiver[StreamWriteResponse[T]]);
-struct StreamWriterBackend[T](
-  { writes: Receiver[StreamWriteRequest[T]], responses: Sender[StreamWriteResponse[T]] }
-);
-pub struct StreamWriteRequest[T](List[T])
-
-pub enum* StreamWriteResponse[T] {
-  Complete(),
-  Incomplete(List[T]),
+pub struct* StreamReadRequest(N32);
+pub enum* StreamReadResponse[T] {
+  Data(List[T]),
+  End(),
   Err(),
 }
 
+struct StreamReaderBackend[T]({ requests: Receiver[StreamReadRequest], responses: Sender[StreamReadResponse[T]] });
+pub mod StreamReaderBackend {
+  
+}
+
+
+
+
+pub struct StreamWriter[T](Sender[StreamWriteRequest[T]], Receiver[StreamWriteResponse[T]]);
 pub mod StreamWriter {
   pub fn new[T; Ext[T]]() -> (StreamWriter[T], StreamWriterBackend[T]) {
     let (s_req, r_req) = channel[StreamWriteRequest[T]]();
@@ -99,6 +93,18 @@ pub mod StreamWriter {
 
     response
   }
+}
+
+pub struct StreamWriteRequest[T](List[T])
+pub enum* StreamWriteResponse[T] {
+  Complete(),
+  Incomplete(List[T]),
+  Err(),
+}
+
+struct StreamWriterBackend[T]({ writes: Receiver[StreamWriteRequest[T]], responses: Sender[StreamWriteResponse[T]] });
+pub mod StreamWriterBackend {
+
 }
 
 pub impl ext_reader[T; Ext[T]]: Ext[StreamReader[T]] = Ext::struct_;
