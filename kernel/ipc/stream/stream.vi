@@ -47,9 +47,33 @@ pub struct StreamReaderBackend[T](
 );
 
 pub mod StreamReaderBackend {
-  pub fn .drop[T; Ext[T]](self: StreamReaderBackend[T], reader: StreamReader[T]) {
-    let StreamReaderBackend({ requests: r_req, responses: s_res });
-    let StreamReader({ requests: s_req, responses: r_res });
+  pub fn .drop_reader[T; Ext[T]](self: StreamReaderBackend[T], reader: StreamReader[T]) ->
+    (List[StreamReadRequest], List[StreamReadResponse[T]])
+  {
+    let StreamReaderBackend({ requests: r_req, responses: s_res }) = self;
+    let StreamReader({ requests: s_req, responses: r_res }) = reader;
+
+    let _ = s_res;
+    let _ = s_req;
+
+    let rem_req = [];
+    let rem_res = [];
+
+    while r_req.recv() is Some(req) {
+      rem_req.push_back(req);
+    }
+    while r_req.try_drop() is Some(r) {
+      r_req = r;
+    }
+
+    while r_res.recv() is Some(res) {
+      rem_res.push_back(res);
+    }
+    while r_res.try_drop() is Some(r) {
+      r_res = r;
+    }
+
+    (rem_req, rem_res)
   }
 
   pub fn .handle_requests[
@@ -98,7 +122,7 @@ pub mod StreamWriter {
   }
 }
 
-pub struct StreamWriteRequest[T](pub List[T]);
+pub struct* StreamWriteRequest[T](pub List[T]);
 pub enum* StreamWriteResponse[T] {
   Complete(),
   Incomplete(List[T]),
@@ -109,6 +133,35 @@ pub struct StreamWriterBackend[T](
   { requests: Receiver[StreamWriteRequest[T]], responses: Sender[StreamWriteResponse[T]] }
 );
 pub mod StreamWriterBackend {
+  pub fn .drop_writer[T; Ext[T]](self: StreamWriterBackend[T], writer: StreamWriter[T]) ->
+    (List[StreamWriteRequest[T]], List[StreamWriteResponse[T]])
+  {
+    let StreamWriterBackend({ requests: r_req, responses: s_res }) = self;
+    let StreamWriter({ requests: s_req, responses: r_res }) = writer;
+
+    let _ = s_res;
+    let _ = s_req;
+
+    let rem_req = [];
+    let rem_res = [];
+
+    while r_req.recv() is Some(req) {
+      rem_req.push_back(req);
+    }
+    while r_req.try_drop() is Some(r) {
+      r_req = r;
+    }
+
+    while r_res.recv() is Some(res) {
+      rem_res.push_back(res);
+    }
+    while r_res.try_drop() is Some(r) {
+      r_res = r;
+    }
+
+    (rem_req, rem_res)
+  }
+
   pub fn .handle_requests[
     T, F?;
     Ext[T], fn F(StreamWriteRequest[T]) -> StreamWriteResponse[T]

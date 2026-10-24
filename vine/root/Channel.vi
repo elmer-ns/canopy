@@ -1,12 +1,19 @@
 
+use #root::util::{duplicate, erase};
+
 pub type Sender[T];
 pub type Receiver[T];
 
 pub type ChannelId;
 
+pub impl ext_id: Ext[ChannelId] = safe Ext::identity;
+pub impl fork_id: Fork[ChannelId] = safe duplicate;
+pub impl drop_id: Drop[ChannelId] = safe erase;
+
 pub impl : Eq[ChannelId] {
   fn eq(&a: &ChannelId, &b: &ChannelId) -> Bool {
-    safe $ivy { ${a} = vi:ext#1[ivm:channel:eq](${b} ^1) }
+    let is_eq: Ext[Bool] = safe $ivy { ${a} = vi:ext#1[ivm:channel:eq](${b} ^) };
+    is_eq as Bool
   }
 
   fn ne(a: &ChannelId, b: &ChannelId) -> Bool {
@@ -52,7 +59,7 @@ pub mod Sender {
   }
 
   pub fn .id[T](&sender: &Sender[T]) -> ChannelId {
-    safe $ivy { ${sender} = vi:ext#2[ivm:channel:sender:id](${~sender} ^1) }
+    safe $ivy { ${sender} = vi:ext#2[ivm:channel:sender:id](${~sender} ^) }
   }
 }
 
@@ -65,28 +72,13 @@ pub mod Receiver {
     };
     let result = result as Result[Ext[T], ()];
 
-    //inspect_ext(&result);
-    //inspect_ext(&receiver);
-
-    //debug::log("recvd");
-
     match result {
-      Ok(value) {
-        //debug::log("some");
-        Some(value as T)
-      }
-      Err(_) {
-        //debug::log("none");
-        None()
-      }
-    }
-
-    pub fn .id[T](&receiver: &Receiver[T]) -> ChannelId {
-      safe $ivy { ${receiver} = vi:ext#2[ivm:channel:receiver:id](${~receiver} ^1) }
+      Ok(value) { Some(value as T) }
+      Err(_) { None() }
     }
   }
 
-  fn .try_drop[T; Ext[T]](self: Receiver[T]) -> Option[Receiver[T]] {
+  pub fn .try_drop[T; Ext[T]](self: Receiver[T]) -> Option[Receiver[T]] {
     let dropped: Ext[Result[(), Receiver[T]]] = safe $ivy {
       ${self} = vi:ext#1[ivm:channel:receiver:drop](^)
     };
@@ -95,5 +87,9 @@ pub mod Receiver {
       Ok(_) { return None(); }
       Err(receiver) { return Some(receiver); }
     }
+  }
+
+  pub fn .id[T](&receiver: &Receiver[T]) -> ChannelId {
+    safe $ivy { ${receiver} = vi:ext#2[ivm:channel:receiver:id](${~receiver} ^) }
   }
 }

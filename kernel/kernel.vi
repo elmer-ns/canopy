@@ -17,16 +17,15 @@ use ipc::stream::{
 use #root::{Ext, util::erase};
 
 pub fn io_loop(&io: &IO, &rx: &StreamWriterBackend[Char]) {
-  let buffered = false;
-
   while io.forever() {
     rx.handle_requests(fn* (data) {
       let StreamWriteRequest(data) = data;
 
       for char in data {
         io.print_char(char)
-        io.flush()
       }
+
+      io.flush()
 
       StreamWriteResponse::Complete()
     });
@@ -50,6 +49,5 @@ pub fn main(&io: &IO) {
     processes = p;
   }
 
-  safe erase(writer);
-  safe erase(writer_backend);
+  writer_backend.drop_writer(writer);
 }
