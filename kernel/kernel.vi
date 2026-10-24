@@ -4,17 +4,7 @@ pub mod process;
 pub mod ipc;
 
 use process::Processes;
-use ipc::stream::{
-  stream,
-  Reader,
-  ReaderBackend,
-  WriteRequest,
-  WriteResponse,
-  Writer,
-  WriterBackend,
-  ext_writer,
-};
-use #root::{Ext, util::erase};
+use ipc::stream::{Reader, ReaderBackend, WriteRequest, WriteResponse, Writer, WriterBackend};
 
 pub fn io_loop(&io: &IO, &rx: &WriterBackend[Char]) {
   while io.forever() {

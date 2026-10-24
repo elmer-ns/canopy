@@ -1,10 +1,5 @@
 
-use #root::{
-  Channel::{Receiver, Sender, channel, drop_sender, ext_receiver, ext_sender, fork_sender},
-  Ext::{Ext, Unknown},
-  data::Iterator,
-  util::transmute,
-};
+use #root::{Ext::{Ext, Unknown}, data::Iterator, util::transmute};
 
 pub struct Reader[T]({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse[T]] });
 pub mod Reader {

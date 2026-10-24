@@ -14,6 +14,19 @@
 mod;
 
 pub use #root::{
+  Channel::{
+    Receiver,
+    Sender,
+    channel,
+    drop_id,
+    drop_sender,
+    eq_id,
+    ext_id,
+    ext_receiver,
+    ext_sender,
+    fork_id,
+    fork_sender,
+  },
   Graft,
   IO,
   Program,
