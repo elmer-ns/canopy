@@ -1,8 +1,11 @@
 
 use lib::generational::{GenArray, GenIndex};
 use #root::{Ext, debug::error, util::erase};
+use ipc::stream::{ext_reader, ext_writer};
 
-pub struct Process({ task: Task[ProcessOutput], stdin: StreamReaderBackend[Char] });
+pub struct Process(
+  { task: Task[ProcessOutput], stdin: StreamReaderBackend[Char], stdout: StreamWriterBackend[Char] }
+);
 pub struct* ProcessId(GenIndex);
 
 pub struct Processes(GenArray[Process]);
@@ -25,16 +28,21 @@ pub mod Processes {
   }
 }
 
-pub struct ProcessInput();
+pub struct ProcessInput({ stdin: StreamReader[Char], stdout: StreamWriter[Char] });
 pub struct ProcessOutput();
 
 pub impl ext_pinput: Ext[ProcessInput] = Ext::struct_;
 pub impl ext_poutput: Ext[ProcessOutput] = Ext::struct_;
 
-pub fn .spawn_process(&self: &Processes, graft: Graft, input: ProcessInput) -> ProcessId {
+pub fn .spawn_process(&self: &Processes, graft: Graft) -> ProcessId {
+  let (stdin, stdin_backend) = StreamReader::new[Char]();
+  let (stdout, stdout_backend) = StreamWriter::new[Char]();
+
+  let input = ProcessInput({ stdin, stdout });
+
   let task = spawn_task[ProcessInput, ProcessOutput](graft, input);
 
-  let process = Process({ task });
+  let process = Process({ task, stdin: stdin_backend, stdout: stdout_backend });
 
   let index = self!.insert(process);
 
