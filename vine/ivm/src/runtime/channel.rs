@@ -11,7 +11,7 @@ use crate::{
 pub struct ChannelReceiver(pub ChannelId);
 pub struct ChannelSender(pub ChannelId);
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChannelId(pub(crate) usize);
 
 pub struct Channel<'ivm> {
@@ -63,16 +63,33 @@ impl<'ivm> Channels<'ivm> {
   }
 }
 
-impl ExtTyCastStatic<'_> for ChannelReceiver {
-  const COPY: bool = false;
+impl ExtTyCastStatic<'_> for ChannelId {
+  const COPY: bool = true;
 
-  fn into_payload_static(Self(ChannelId(id)): Self) -> super::word::Word {
+  fn into_payload_static(ChannelId(id): Self) -> super::word::Word {
     Word::from_bits((id as u64) << 3)
   }
 
   unsafe fn from_payload_static(payload: super::word::Word) -> Self {
     let id = (payload.bits() >> 3) as usize;
-    Self(ChannelId(id))
+    ChannelId(id)
+  }
+}
+
+impl ExtTyRegister<'_> for ChannelId {
+  type With<'x> = Self;
+}
+
+impl ExtTyCastStatic<'_> for ChannelReceiver {
+  const COPY: bool = false;
+
+  fn into_payload_static(Self(id): Self) -> super::word::Word {
+    ChannelId::into_payload_static(id)
+  }
+
+  unsafe fn from_payload_static(payload: super::word::Word) -> Self {
+    let id = unsafe { ChannelId::from_payload_static(payload) };
+    Self(id)
   }
 }
 
@@ -83,13 +100,13 @@ impl ExtTyRegister<'_> for ChannelReceiver {
 impl ExtTyCastStatic<'_> for ChannelSender {
   const COPY: bool = true;
 
-  fn into_payload_static(Self(ChannelId(id)): Self) -> super::word::Word {
-    Word::from_bits((id as u64) << 3)
+  fn into_payload_static(Self(id): Self) -> super::word::Word {
+    ChannelId::into_payload_static(id)
   }
 
   unsafe fn from_payload_static(payload: super::word::Word) -> Self {
-    let id = (payload.bits() >> 3) as usize;
-    Self(ChannelId(id))
+    let id = unsafe { ChannelId::from_payload_static(payload) };
+    Self(id)
   }
 }
 

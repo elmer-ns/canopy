@@ -1,15 +1,6 @@
 
 use #root::{
-  Channel::{
-    Receiver,
-    Sender,
-    channel,
-    drop_receiver,
-    drop_sender,
-    ext_receiver,
-    ext_sender,
-    fork_sender,
-  },
+  Channel::{Receiver, Sender, channel, drop_sender, ext_receiver, ext_sender, fork_sender},
   Ext::{Ext, Unknown},
   data::Iterator,
   util::transmute,
@@ -56,6 +47,11 @@ pub struct StreamReaderBackend[T](
 );
 
 pub mod StreamReaderBackend {
+  pub fn .drop[T; Ext[T]](self: StreamReaderBackend[T], reader: StreamReader[T]) {
+    let StreamReaderBackend({ requests: r_req, responses: s_res });
+    let StreamReader({ requests: s_req, responses: r_res });
+  }
+
   pub fn .handle_requests[
     T, F*;
     Ext[T], fn F(StreamReadRequest) -> StreamReadResponse[T]

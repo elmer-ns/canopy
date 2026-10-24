@@ -23,7 +23,7 @@ use crate::{
   runtime::{
     Runtime,
     addr::Addr,
-    channel::{ChannelReceiver, ChannelSender, Channels},
+    channel::{ChannelId, ChannelReceiver, ChannelSender, Channels},
     ext::{Boxed, ExtTyCast, ExtTyCastStatic, ExtVal},
     graft::Graft,
     port::{Port, Tag},
@@ -226,10 +226,21 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
        _: &mut Table,
        _: &Host<'ivm>,
        _: &mut dyn TaskHandler<'ivm>,
-       channels: &mut Channels<'ivm>| {
-        channels.get_channel_mut(id).unwrap().receiver = false;
+       channels: &mut Channels<'ivm>|
+       -> Result<Nil, ChannelReceiver> {
+        let channel = channels.get_channel_mut(id).unwrap();
+        // only drop receiver if no senders exist and all queued values have been
+        // received
+        if channel.sender_count == 0 && channel.len() == 0 {
+          Ok(Nil)
+        } else {
+          Err(ChannelReceiver(id))
+        }
       },
     ),
+    ExtFn("ivm:channel:sender:id", |ChannelSender(id)| (ChannelSender(id), id)),
+    ExtFn("ivm:channel:receiver:id", |ChannelReceiver(id)| (ChannelReceiver(id), id)),
+    ExtFn("ivm:channel:eq", |(a, b): (ChannelId, ChannelId)| a == b),
   )
 }
 

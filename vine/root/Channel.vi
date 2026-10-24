@@ -2,6 +2,18 @@
 pub type Sender[T];
 pub type Receiver[T];
 
+pub type ChannelId;
+
+pub impl : Eq[ChannelId] {
+  fn eq(&a: &ChannelId, &b: &ChannelId) -> Bool {
+    safe $ivy { ${a} = vi:ext#1[ivm:channel:eq](${b} ^1) }
+  }
+
+  fn ne(a: &ChannelId, b: &ChannelId) -> Bool {
+    !eq(a, b)
+  }
+}
+
 pub impl ext_sender[T; Ext[T]]: Ext[Sender[T]] = safe Ext::identity;
 pub impl ext_receiver[T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
 
@@ -26,12 +38,6 @@ pub impl drop_sender[T]: Drop[Sender[T]] {
   }
 }
 
-pub impl drop_receiver[T; Drop[T]]: Drop[Receiver[T]] {
-  fn drop(self: Receiver[T]) {
-    safe $ivy { ${self} = vi:ext#1[ivm:channel:receiver:drop] }
-  }
-}
-
 pub fn channel[T; Ext[T]]() -> (Sender[T], Receiver[T]) {
   let (sender, receiver): (Sender[T], Receiver[T]) = safe $ivy {
     ivm:nil = vi:ext#1[ivm:channel:create](^0 ^1)
@@ -42,9 +48,11 @@ pub fn channel[T; Ext[T]]() -> (Sender[T], Receiver[T]) {
 
 pub mod Sender {
   pub fn .send[T; Ext[T]](&sender: &Sender[T], value: T) {
-    //safe $ivy { ${sender} = vi:ext#1[ivm:ext:inspect] };
-    //safe $ivy { ${value} = vi:ext#1[ivm:ext:inspect] };
     safe $ivy { ${sender} = vi:ext#2[ivm:channel:send](${value as Ext} ${~sender}) };
+  }
+
+  pub fn .id[T](&sender: &Sender[T]) -> ChannelId {
+    safe $ivy { ${sender} = vi:ext#2[ivm:channel:sender:id](${~sender} ^1) }
   }
 }
 
@@ -71,6 +79,21 @@ pub mod Receiver {
         //debug::log("none");
         None()
       }
+    }
+
+    pub fn .id[T](&receiver: &Receiver[T]) -> ChannelId {
+      safe $ivy { ${receiver} = vi:ext#2[ivm:channel:receiver:id](${~receiver} ^1) }
+    }
+  }
+
+  fn .try_drop[T; Ext[T]](self: Receiver[T]) -> Option[Receiver[T]] {
+    let dropped: Ext[Result[(), Receiver[T]]] = safe $ivy {
+      ${self} = vi:ext#1[ivm:channel:receiver:drop](^)
+    };
+
+    match dropped as Result[(), Receiver[T]] {
+      Ok(_) { return None(); }
+      Err(receiver) { return Some(receiver); }
     }
   }
 }
