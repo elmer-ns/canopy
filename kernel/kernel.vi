@@ -6,20 +6,20 @@ pub mod ipc;
 use process::Processes;
 use ipc::stream::{
   stream,
-  StreamReader,
-  StreamReaderBackend,
-  StreamWriteRequest,
-  StreamWriteResponse,
-  StreamWriter,
-  StreamWriterBackend,
+  Reader,
+  ReaderBackend,
+  WriteRequest,
+  WriteResponse,
+  Writer,
+  WriterBackend,
   ext_writer,
 };
 use #root::{Ext, util::erase};
 
-pub fn io_loop(&io: &IO, &rx: &StreamWriterBackend[Char]) {
+pub fn io_loop(&io: &IO, &rx: &WriterBackend[Char]) {
   while io.forever() {
     rx.handle_requests(fn* (data) {
-      let StreamWriteRequest(data) = data;
+      let WriteRequest(data) = data;
 
       for char in data {
         io.print_char(char)
@@ -27,7 +27,7 @@ pub fn io_loop(&io: &IO, &rx: &StreamWriterBackend[Char]) {
 
       io.flush()
 
-      StreamWriteResponse::Complete()
+      WriteResponse::Complete()
     });
   }
 }
@@ -37,7 +37,7 @@ pub fn main(&io: &IO) {
 
   let processes = Processes::new();
 
-  let (writer, writer_backend) = StreamWriter::new[Char]();
+  let (writer, writer_backend) = Writer::new[Char]();
 
   writer.write("Hello,".iter());
   writer.write(" world!\n".iter());

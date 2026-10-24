@@ -6,22 +6,20 @@ use #root::{
   util::transmute,
 };
 
-pub struct StreamReader[T](
-  { requests: Sender[StreamReadRequest], responses: Receiver[StreamReadResponse[T]] }
-);
-pub mod StreamReader {
-  pub fn new[T; Ext[T]]() -> (StreamReader[T], StreamReaderBackend[T]) {
-    let (s_req, r_req) = channel[StreamReadRequest]();
-    let (s_res, r_res) = channel[StreamReadResponse[T]]();
+pub struct Reader[T]({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse[T]] });
+pub mod Reader {
+  pub fn new[T; Ext[T]]() -> (Reader[T], ReaderBackend[T]) {
+    let (s_req, r_req) = channel[ReadRequest]();
+    let (s_res, r_res) = channel[ReadResponse[T]]();
 
-    let reader = StreamReader({ requests: s_req, responses: r_res });
-    let backend = StreamReaderBackend({ requests: r_req, responses: s_res });
+    let reader = Reader({ requests: s_req, responses: r_res });
+    let backend = ReaderBackend({ requests: r_req, responses: s_res });
 
     (reader, backend)
   }
 
-  pub fn .read[T; Ext[T]](&self: &StreamReader[T], count: N32) -> StreamReadResponse[T] {
-    self.requests.send(StreamReadRequest(count));
+  pub fn .read[T; Ext[T]](&self: &Reader[T], count: N32) -> ReadResponse[T] {
+    self.requests.send(ReadRequest(count));
 
     let response = loop {
       if self.responses.recv() is Some(response) {
@@ -35,23 +33,23 @@ pub mod StreamReader {
   }
 }
 
-pub struct* StreamReadRequest(N32);
-pub enum* StreamReadResponse[T] {
+pub struct* ReadRequest(N32);
+pub enum* ReadResponse[T] {
   Data(List[T]),
   End(),
   Err(),
 }
 
-pub struct StreamReaderBackend[T](
-  { requests: Receiver[StreamReadRequest], responses: Sender[StreamReadResponse[T]] }
+pub struct ReaderBackend[T](
+  { requests: Receiver[ReadRequest], responses: Sender[ReadResponse[T]] }
 );
 
-pub mod StreamReaderBackend {
-  pub fn .drop_reader[T; Ext[T]](self: StreamReaderBackend[T], reader: StreamReader[T]) ->
-    (List[StreamReadRequest], List[StreamReadResponse[T]])
+pub mod ReaderBackend {
+  pub fn .drop_reader[T; Ext[T]](self: ReaderBackend[T], reader: Reader[T]) ->
+    (List[ReadRequest], List[ReadResponse[T]])
   {
-    let StreamReaderBackend({ requests: r_req, responses: s_res }) = self;
-    let StreamReader({ requests: s_req, responses: r_res }) = reader;
+    let ReaderBackend({ requests: r_req, responses: s_res }) = self;
+    let Reader({ requests: s_req, responses: r_res }) = reader;
 
     let _ = s_res;
     let _ = s_req;
@@ -78,8 +76,8 @@ pub mod StreamReaderBackend {
 
   pub fn .handle_requests[
     T, F*;
-    Ext[T], fn F(StreamReadRequest) -> StreamReadResponse[T]
-  ](&self: &StreamReaderBackend[T], f: F) {
+    Ext[T], fn F(ReadRequest) -> ReadResponse[T]
+  ](&self: &ReaderBackend[T], f: F) {
     while self.requests.recv() is Some(request) {
       let response = f(request);
 
@@ -88,27 +86,22 @@ pub mod StreamReaderBackend {
   }
 }
 
-pub struct StreamWriter[T](
-  { requests: Sender[StreamWriteRequest[T]], responses: Receiver[StreamWriteResponse[T]] }
-);
-pub mod StreamWriter {
-  pub fn new[T; Ext[T]]() -> (StreamWriter[T], StreamWriterBackend[T]) {
-    let (s_req, r_req) = channel[StreamWriteRequest[T]]();
-    let (s_res, r_res) = channel[StreamWriteResponse[T]]();
+pub struct Writer[T]({ requests: Sender[WriteRequest[T]], responses: Receiver[WriteResponse[T]] });
+pub mod Writer {
+  pub fn new[T; Ext[T]]() -> (Writer[T], WriterBackend[T]) {
+    let (s_req, r_req) = channel[WriteRequest[T]]();
+    let (s_res, r_res) = channel[WriteResponse[T]]();
 
-    let writer = StreamWriter({ requests: s_req, responses: r_res });
-    let backend = StreamWriterBackend({ requests: r_req, responses: s_res });
+    let writer = Writer({ requests: s_req, responses: r_res });
+    let backend = WriterBackend({ requests: r_req, responses: s_res });
 
     (writer, backend)
   }
 
-  pub fn .write[T, I; Ext[T], Iterator[I, T]](
-    &self: &StreamWriter[T],
-    data: I,
-  ) -> StreamWriteResponse[T] {
+  pub fn .write[T, I; Ext[T], Iterator[I, T]](&self: &Writer[T], data: I) -> WriteResponse[T] {
     let data = data.collect[List]();
 
-    self.requests.send(StreamWriteRequest(data));
+    self.requests.send(WriteRequest(data));
 
     let response = loop {
       if self.responses.recv() is Some(response) {
@@ -122,22 +115,22 @@ pub mod StreamWriter {
   }
 }
 
-pub struct* StreamWriteRequest[T](pub List[T]);
-pub enum* StreamWriteResponse[T] {
+pub struct* WriteRequest[T](pub List[T]);
+pub enum* WriteResponse[T] {
   Complete(),
   Incomplete(List[T]),
   Err(),
 }
 
-pub struct StreamWriterBackend[T](
-  { requests: Receiver[StreamWriteRequest[T]], responses: Sender[StreamWriteResponse[T]] }
+pub struct WriterBackend[T](
+  { requests: Receiver[WriteRequest[T]], responses: Sender[WriteResponse[T]] }
 );
-pub mod StreamWriterBackend {
-  pub fn .drop_writer[T; Ext[T]](self: StreamWriterBackend[T], writer: StreamWriter[T]) ->
-    (List[StreamWriteRequest[T]], List[StreamWriteResponse[T]])
+pub mod WriterBackend {
+  pub fn .drop_writer[T; Ext[T]](self: WriterBackend[T], writer: Writer[T]) ->
+    (List[WriteRequest[T]], List[WriteResponse[T]])
   {
-    let StreamWriterBackend({ requests: r_req, responses: s_res }) = self;
-    let StreamWriter({ requests: s_req, responses: r_res }) = writer;
+    let WriterBackend({ requests: r_req, responses: s_res }) = self;
+    let Writer({ requests: s_req, responses: r_res }) = writer;
 
     let _ = s_res;
     let _ = s_req;
@@ -164,8 +157,8 @@ pub mod StreamWriterBackend {
 
   pub fn .handle_requests[
     T, F?;
-    Ext[T], fn F(StreamWriteRequest[T]) -> StreamWriteResponse[T]
-  ](&self: &StreamWriterBackend[T], f: F) {
+    Ext[T], fn F(WriteRequest[T]) -> WriteResponse[T]
+  ](&self: &WriterBackend[T], f: F) {
     if self.requests.recv() is Some(request) {
       let response = f(request);
       self.responses.send(response);
@@ -173,86 +166,76 @@ pub mod StreamWriterBackend {
   }
 }
 
-pub impl ext_reader[T; Ext[T]]: Ext[StreamReader[T]] = Ext::struct_;
-pub impl ext_writer[T; Ext[T]]: Ext[StreamWriter[T]] = Ext::struct_;
+pub impl ext_reader[T; Ext[T]]: Ext[Reader[T]] = Ext::struct_;
+pub impl ext_writer[T; Ext[T]]: Ext[Writer[T]] = Ext::struct_;
 
-pub impl ext_write_request[T; Ext[T]]: Ext[StreamWriteRequest[T]] = Ext::struct_;
-pub impl ext_write_response[T; Ext[T]]: Ext[StreamWriteResponse[T]] {
-  fn encode(response: StreamWriteResponse[T]) -> Ext[StreamWriteResponse[T]] {
+pub impl ext_write_request[T; Ext[T]]: Ext[WriteRequest[T]] = Ext::struct_;
+pub impl ext_write_response[T; Ext[T]]: Ext[WriteResponse[T]] {
+  fn encode(response: WriteResponse[T]) -> Ext[WriteResponse[T]] {
     match response {
-      StreamWriteResponse::Complete() {
-        safe transmute[Ext[(N32, ())], Ext[StreamWriteResponse[T]]]((0, ()) as Ext)
+      WriteResponse::Complete() {
+        safe transmute[Ext[(N32, ())], Ext[WriteResponse[T]]]((0, ()) as Ext)
       }
-      StreamWriteResponse::Incomplete(data) {
-        safe transmute[Ext[(N32, List[T])], Ext[StreamWriteResponse[T]]]((1, data) as Ext)
+      WriteResponse::Incomplete(data) {
+        safe transmute[Ext[(N32, List[T])], Ext[WriteResponse[T]]]((1, data) as Ext)
       }
-      StreamWriteResponse::Err() {
-        safe transmute[Ext[(N32, ())], Ext[StreamWriteResponse[T]]]((2, ()) as Ext)
-      }
+      WriteResponse::Err() { safe transmute[Ext[(N32, ())], Ext[WriteResponse[T]]]((2, ()) as Ext) }
     }
   }
 
-  fn decode(response: Ext[StreamWriteResponse[T]]) -> StreamWriteResponse[T] {
-    let tuple = safe transmute[Ext[StreamWriteResponse[T]], Ext[(N32, Ext[Unknown])]](response);
+  fn decode(response: Ext[WriteResponse[T]]) -> WriteResponse[T] {
+    let tuple = safe transmute[Ext[WriteResponse[T]], Ext[(N32, Ext[Unknown])]](response);
     let (code, value) = tuple as (N32, Ext[Unknown]);
 
     when {
       code == 0 {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        StreamWriteResponse::Complete()
+        WriteResponse::Complete()
       }
       code == 1 {
-        StreamWriteResponse::Incomplete(
-          safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T]
-        )
+        WriteResponse::Incomplete(safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T])
       }
       code == 2 {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        StreamWriteResponse::Err()
+        WriteResponse::Err()
       }
       _ {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        StreamWriteResponse::Err()
+        WriteResponse::Err()
       }
     }
   }
 }
 
-pub impl ext_read_request: Ext[StreamReadRequest] = Ext::struct_;
-pub impl ext_read_response[T; Ext[T]]: Ext[StreamReadResponse[T]] {
-  fn encode(response: StreamReadResponse[T]) -> Ext[StreamReadResponse[T]] {
+pub impl ext_read_request: Ext[ReadRequest] = Ext::struct_;
+pub impl ext_read_response[T; Ext[T]]: Ext[ReadResponse[T]] {
+  fn encode(response: ReadResponse[T]) -> Ext[ReadResponse[T]] {
     match response {
-      StreamReadResponse::Data(data) {
-        safe transmute[Ext[(N32, List[T])], Ext[StreamReadResponse[T]]]((0, data) as Ext)
+      ReadResponse::Data(data) {
+        safe transmute[Ext[(N32, List[T])], Ext[ReadResponse[T]]]((0, data) as Ext)
       }
-      StreamReadResponse::End() {
-        safe transmute[Ext[(N32, ())], Ext[StreamReadResponse[T]]]((1, ()) as Ext)
-      }
-      StreamReadResponse::Err() {
-        safe transmute[Ext[(N32, ())], Ext[StreamReadResponse[T]]]((2, ()) as Ext)
-      }
+      ReadResponse::End() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((1, ()) as Ext) }
+      ReadResponse::Err() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((2, ()) as Ext) }
     }
   }
 
-  fn decode(response: Ext[StreamReadResponse[T]]) -> StreamReadResponse[T] {
-    let tuple = safe transmute[Ext[StreamReadResponse[T]], Ext[(N32, Ext[Unknown])]](response);
+  fn decode(response: Ext[ReadResponse[T]]) -> ReadResponse[T] {
+    let tuple = safe transmute[Ext[ReadResponse[T]], Ext[(N32, Ext[Unknown])]](response);
     let (code, value) = tuple as (N32, Ext[Unknown]);
 
     when {
-      code == 0 {
-        StreamReadResponse::Data(safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T])
-      }
+      code == 0 { ReadResponse::Data(safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T]) }
       code == 1 {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        StreamReadResponse::End()
+        ReadResponse::End()
       }
       code == 2 {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        StreamReadResponse::Err()
+        ReadResponse::Err()
       }
       _ {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        StreamReadResponse::Err()
+        ReadResponse::Err()
       }
     }
   }

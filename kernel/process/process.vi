@@ -4,7 +4,7 @@ use #root::{Ext, debug::error, util::erase};
 use ipc::stream::{ext_reader, ext_writer};
 
 pub struct Process(
-  { task: Task[ProcessOutput], stdin: StreamReaderBackend[Char], stdout: StreamWriterBackend[Char] }
+  { task: Task[ProcessOutput], stdin: ReaderBackend[Char], stdout: WriterBackend[Char] }
 );
 pub struct* ProcessId(GenIndex);
 
@@ -28,15 +28,15 @@ pub mod Processes {
   }
 }
 
-pub struct ProcessInput({ stdin: StreamReader[Char], stdout: StreamWriter[Char] });
+pub struct ProcessInput({ stdin: Reader[Char], stdout: Writer[Char] });
 pub struct ProcessOutput();
 
 pub impl ext_pinput: Ext[ProcessInput] = Ext::struct_;
 pub impl ext_poutput: Ext[ProcessOutput] = Ext::struct_;
 
 pub fn .spawn_process(&self: &Processes, graft: Graft) -> ProcessId {
-  let (stdin, stdin_backend) = StreamReader::new[Char]();
-  let (stdout, stdout_backend) = StreamWriter::new[Char]();
+  let (stdin, stdin_backend) = Reader::new[Char]();
+  let (stdout, stdout_backend) = Writer::new[Char]();
 
   let input = ProcessInput({ stdin, stdout });
 
