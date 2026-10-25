@@ -28,8 +28,8 @@ pub mod Processes {
   }
 }
 
-pub struct ProcessInput({ stdin: Reader[Char], stdout: Writer[Char] });
-pub struct ProcessOutput();
+pub struct ProcessInput(pub { stdin: Reader[Char], stdout: Writer[Char] });
+pub struct ProcessOutput(pub { stdin: Reader[Char], stdout: Writer[Char] });
 
 pub impl ext_pinput: Ext[ProcessInput] = Ext::struct_;
 pub impl ext_poutput: Ext[ProcessOutput] = Ext::struct_;

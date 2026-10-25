@@ -1,0 +1,8 @@
+
+use #kernel::{ipc::stream::{Reader, Writer}, process::{ProcessInput, ProcessOutput}};
+
+pub fn entry(input: ProcessInput) -> ProcessOutput {
+  let ProcessInput({ stdin, stdout }) = input;
+
+  ProcessOutput({ stdin, stdout })
+}

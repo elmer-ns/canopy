@@ -1,3 +1,5 @@
+use std::todo;
+
 use vine_util::idx::Idx;
 
 use crate::{
@@ -74,6 +76,7 @@ impl Compiler {
     let Compiler {
       debug: _,
       main_segments: _,
+      export_segments: _,
       loaded: _,
       config: _,
       files,
@@ -361,11 +364,12 @@ impl Signatures {
 
 impl Resolutions {
   fn revert(&mut self, checkpoint: &Checkpoint) {
-    let Resolutions { consts, fns, impls, main, config } = self;
+    let Resolutions { consts, fns, impls, main, exports, config } = self;
     consts.truncate(checkpoint.concrete_consts.0);
     fns.truncate(checkpoint.concrete_fns.0);
     impls.truncate(checkpoint.impls.0);
     revert_idx(main, checkpoint.fragments);
+    exports.retain(|&f| f < checkpoint.fragments);
     config.retain(|&k, _| k < checkpoint.concrete_consts);
   }
 }

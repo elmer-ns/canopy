@@ -1,8 +1,15 @@
 use std::{collections::HashMap, mem::take};
 
 use ivm::{
-  host::{Host, ext::common::IO}, program::Program, runtime::{
-    Runtime, channel::Channels, ext::ExtTy, port::{Port, Tag}, task::SingleThreadedTaskHandler, wire::Wire,
+  host::{Host, ext::common::IO},
+  program::Program,
+  runtime::{
+    Runtime,
+    channel::Channels,
+    ext::ExtTy,
+    port::{Port, Tag},
+    task::SingleThreadedTaskHandler,
+    wire::Wire,
   },
 };
 use ivy::name::{FromTable, Table};
@@ -343,7 +350,11 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
     Ok((span, command))
   }
 
-  pub fn print_scope(&mut self, task_handler: &mut SingleThreadedTaskHandler<'ivm>, channels: &mut Channels<'ivm>) {
+  pub fn print_scope(
+    &mut self,
+    task_handler: &mut SingleThreadedTaskHandler<'ivm>,
+    channels: &mut Channels<'ivm>,
+  ) {
     for i in 0..self.scope.len() {
       let entry = &mut self.scope[i];
       let ident = entry.name.0.clone();
@@ -351,7 +362,8 @@ impl<'ctx, 'ivm, 'ext, 'comp> Repl<'ctx, 'ivm, 'ext, 'comp> {
       let mut value = entry.value.take();
       let mut space = entry.space.take();
       let value_str = value.as_mut().map(|port| self.show(ty, port, task_handler, channels));
-      let space_str = space.as_mut().map(|port| self.show(ty.inverse(), port, task_handler, channels));
+      let space_str =
+        space.as_mut().map(|port| self.show(ty.inverse(), port, task_handler, channels));
       let entry = &mut self.scope[i];
       entry.value = value;
       entry.space = space;

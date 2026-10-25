@@ -1,0 +1,7 @@
+
+:shell::entry {
+  ^ = ivm:x(
+    ivm:x(0 1)
+    ivm:x(0 1)
+  )
+}

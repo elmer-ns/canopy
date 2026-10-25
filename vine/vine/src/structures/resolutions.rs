@@ -20,6 +20,7 @@ pub struct Resolutions {
   pub fns: IdxVec<ConcreteFnId, FragmentId>,
   pub impls: IdxVec<ImplId, Result<ResolvedImpl, ErrorGuaranteed>>,
   pub main: Option<FragmentId>,
+  pub exports: Vec<FragmentId>,
   pub config: HashMap<ConcreteConstId, SyntheticItem>,
 }
 

@@ -1,5 +1,6 @@
 use std::{
   collections::{BTreeMap, HashMap, HashSet},
+  matches,
   mem::take,
   slice,
 };
@@ -30,9 +31,15 @@ use crate::{
   },
 };
 
+pub(crate) enum EntrypointKind {
+  Main,
+  Export,
+}
+
 #[derive(Debug)]
 pub struct Resolver<'a> {
   pub(crate) main_segments: &'a Option<Vec<Ident>>,
+  pub(crate) export_segments: &'a Vec<Vec<Ident>>,
   pub(crate) chart: &'a Chart,
   pub(crate) config: &'a HashMap<String, String>,
   pub(crate) sigs: &'a mut Signatures,
@@ -89,6 +96,7 @@ impl ScopeBinding {
 impl<'a> Resolver<'a> {
   pub fn new(
     main_segments: &'a Option<Vec<Ident>>,
+    export_segments: &'a Vec<Vec<Ident>>,
     config: &'a HashMap<String, String>,
     chart: &'a Chart,
     sigs: &'a mut Signatures,
@@ -100,6 +108,7 @@ impl<'a> Resolver<'a> {
   ) -> Self {
     Resolver {
       main_segments,
+      export_segments,
       config,
       chart,
       sigs,
@@ -182,17 +191,23 @@ impl<'a> Resolver<'a> {
       self.resolve_test_fn(*id);
     }
     if let Some(main_mod) = self.chart.main_mod
-      && let Some(main_segments) = self.main_segments
       && main_mod >= checkpoint.defs
     {
-      self.resolve_main(main_mod, main_segments);
+      if let Some(main_segments) = self.main_segments {
+        self.resolve_main(main_mod, main_segments);
+      }
+
+      let exports = self.export_segments;
+      for segments in exports {
+        self.resolve_export(main_mod, segments);
+      }
     }
   }
 
   fn resolve_main(&mut self, main_mod: DefId, main_segments: &[Ident]) {
-    match self._resolve_main(main_mod, main_segments) {
-      Ok(main_mod) => {
-        self.resolutions.main = Some(self.resolutions.fns[main_mod]);
+    match self.resolve_entrypoint(main_mod, main_segments, EntrypointKind::Main) {
+      Ok(fn_id) => {
+        self.resolutions.main = Some(self.resolutions.fns[fn_id]);
       }
       Err(diag) => {
         self.diags.error(diag);
@@ -200,19 +215,37 @@ impl<'a> Resolver<'a> {
     }
   }
 
-  fn _resolve_main(
+  fn resolve_export(&mut self, main_mod: DefId, segments: &[Ident]) {
+    match self.resolve_entrypoint(main_mod, segments, EntrypointKind::Export) {
+      Ok(fn_id) => {
+        let fragment = self.resolutions.fns[fn_id];
+        let span = self.chart.concrete_fns[fn_id].span;
+        if self.resolutions.exports.contains(&fragment) {
+          self.diags.warn(Diag::RedundantExport { span });
+        } else {
+          self.resolutions.exports.push(fragment);
+        }
+      }
+      Err(diag) => {
+        self.diags.error(diag);
+      }
+    }
+  }
+
+  fn resolve_entrypoint(
     &mut self,
-    main_mod: DefId,
-    main_segments: &[Ident],
+    entry_mod: DefId,
+    entry_segments: &[Ident],
+    kind: EntrypointKind,
   ) -> Result<ConcreteFnId, Diag> {
     self.types.reset();
     let span = Span::NONE;
-    let main_mod_name = &self.chart.defs[main_mod].name;
-    let segments = [slice::from_ref(main_mod_name), main_segments].concat();
+    let main_mod_name = &self.chart.defs[entry_mod].name;
+    let segments = [slice::from_ref(main_mod_name), entry_segments].concat();
     let path = Path { span, absolute: true, segments, generics: None };
     let fn_id = self.resolve_path(DefId::NONE, &path, "fn", |def| def.fn_id())?;
     let FnId::Concrete(fn_id) = fn_id else { unreachable!() };
-    self.expect_entrypoint_sig(fn_id)?;
+    self.expect_entrypoint_sig(fn_id, kind)?;
     Ok(fn_id)
   }
 
@@ -300,7 +333,38 @@ impl<'a> Resolver<'a> {
     }
   }
 
-  pub(crate) fn expect_entrypoint_sig(&mut self, concrete_fn_id: ConcreteFnId) -> Result<(), Diag> {
+  pub(crate) fn expect_entrypoint_sig(
+    &mut self,
+    concrete_fn_id: ConcreteFnId,
+    kind: EntrypointKind,
+  ) -> Result<(), Diag> {
+    let fn_def = &self.chart.concrete_fns[concrete_fn_id];
+    let span = fn_def.span;
+    if !self.sigs.type_params[fn_def.generics].params.is_empty()
+      || !self.sigs.impl_params[fn_def.generics].types.inner.is_empty()
+    {
+      Err(Diag::GenericEntrypoint { span })?
+    }
+    if fn_def.unsafe_ {
+      Err(Diag::UnsafeEntrypoint { span })?
+    }
+
+    if matches!(kind, EntrypointKind::Main) {
+      let io = self.builtin_ty(span, "IO", self.chart.builtins.io);
+      let io_ref = self.types.new(TypeKind::Ref(io));
+      let nil = self.types.nil();
+      let expected =
+        FnSig { names: vec![Some(Ident("io".into()))], param_tys: vec![io_ref], ret_ty: nil };
+      let found = self.types.import(&self.sigs.concrete_fns[concrete_fn_id], None);
+      Self::expect_fn_sig(self.diags, self.chart, &mut self.types, span, expected, found);
+    }
+    Ok(())
+  }
+
+  pub(crate) fn _expect_entrypoint_sig(
+    &mut self,
+    concrete_fn_id: ConcreteFnId,
+  ) -> Result<(), Diag> {
     let fn_def = &self.chart.concrete_fns[concrete_fn_id];
     let span = fn_def.span;
     if !self.sigs.type_params[fn_def.generics].params.is_empty()
@@ -669,7 +733,7 @@ impl<'a> Resolver<'a> {
   }
 
   pub(crate) fn resolve_test_fn(&mut self, concrete_fn_id: ConcreteFnId) {
-    if let Err(diag) = self.expect_entrypoint_sig(concrete_fn_id) {
+    if let Err(diag) = self.expect_entrypoint_sig(concrete_fn_id, EntrypointKind::Main) {
       self.diags.error(diag);
     }
   }

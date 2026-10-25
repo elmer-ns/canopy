@@ -19,7 +19,8 @@ use clap::{
 };
 
 use ivm::{
-  host::{Host, IVM, runner::RegisterFunctions}, runtime::{channel::Channels, heap::Heap, task::SingleThreadedTaskHandler},
+  host::{Host, IVM, runner::RegisterFunctions},
+  runtime::{channel::Channels, heap::Heap, task::SingleThreadedTaskHandler},
 };
 use ivy::{
   name::{FromTable, NameId, Table},
@@ -136,14 +137,24 @@ pub struct CompileArgs {
   debug: bool,
   #[arg(long, num_args = 2, value_names = ["KEY", "VALUE"])]
   config: Vec<String>,
-  #[arg(long = "main", default_value = "main")]
+  #[arg(long = "main")]
   main_path: Option<MainPath>,
+  #[arg(long = "export")]
+  exports: Vec<MainPath>,
+  #[arg(long, conflicts_with = "main_path")]
+  no_main: bool,
 }
 
 impl CompileArgs {
   fn initialize(self) -> Compiler {
-    let mut compiler =
-      Compiler::new(self.debug, self.main_path.map(|p| p.segments), build_config(self.config));
+    let main = if self.no_main {
+      None
+    } else {
+      Some(self.main_path.map_or_else(|| vec![Ident("main".into())], |p| p.segments))
+    };
+
+    let mut compiler = Compiler::new(self.debug, main, build_config(self.config))
+      .with_exports(self.exports.into_iter().map(|p| p.segments).collect());
     self.libs.initialize(&mut compiler);
 
     let mut loader = Loader::new(&mut compiler, RealFS, None);
@@ -331,12 +342,14 @@ pub enum BuildTarget {
 
 impl VineBuildCommand {
   pub fn execute(self) -> Result<()> {
-    let (ref mut table, mut nets, _) = self.compile.compile();
+    let (ref mut table, mut nets, mut compiler) = self.compile.compile();
     let target = match self.target {
       BuildTarget::None => Target::None,
       BuildTarget::Ivm => Target::Ivm,
     };
-    backend(table, &self.optimizations.into_config(target, None), &mut nets);
+    let entrypoints =
+      (!compiler.resolutions.exports.is_empty()).then(|| compiler.entrypoint_names(table));
+    backend(table, &self.optimizations.into_config(target, entrypoints), &mut nets);
     let nets = if self.flat {
       Nets::from_flat_nets(&nets)
     } else {
@@ -458,7 +471,7 @@ impl VineReplCommand {
     let register_functions = RegisterFunctions::new(&mut host, table);
     let mut task_handler =
       SingleThreadedTaskHandler::new(1, register_functions.register_poll_output);
-      let mut channels = Channels::new();
+    let mut channels = Channels::new();
 
     use ivm::host::ext::common;
     host.register(table, (common::all(&self.args, io::stdin, io::stdout), repl::extrinsics()));

@@ -89,6 +89,8 @@ diags! {
     ["unexpected eof inside string"]
   MultiCharLiteral
     ["character literals must contain exactly one character"]
+  RedundantExport
+    ["this function is already exported"]
   UnexpectedInterpolation
     ["unexpected interpolation"]
   InvalidNum

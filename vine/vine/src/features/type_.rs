@@ -132,6 +132,7 @@ impl Resolver<'_> {
     let (type_params, _) = self.resolve_generics(path, generics_id, inference);
     Resolver::new(
       self.main_segments,
+      self.export_segments,
       self.config,
       self.chart,
       self.sigs,

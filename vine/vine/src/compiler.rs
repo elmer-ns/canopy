@@ -39,6 +39,7 @@ use crate::{
 pub struct Compiler {
   pub debug: bool,
   pub main_segments: Option<Vec<Ident>>,
+  pub export_segments: Vec<Vec<Ident>>,
   pub config: HashMap<String, String>,
   pub files: IdxVec<FileId, FileInfo>,
   pub loaded: Vec<Module>,
@@ -57,6 +58,11 @@ pub struct Compiler {
 impl Compiler {
   pub fn new(debug: bool, main_path: Option<Vec<Ident>>, config: HashMap<String, String>) -> Self {
     Compiler { debug, main_segments: main_path, config, ..Default::default() }
+  }
+
+  pub fn with_exports(mut self, exports: Vec<Vec<Ident>>) -> Self {
+    self.export_segments = exports;
+    self
   }
 
   pub fn check(&mut self, hooks: impl Hooks) -> Result<(), ErrorGuaranteed> {
@@ -103,6 +109,7 @@ impl Compiler {
 
     let mut resolver = Resolver::new(
       &self.main_segments,
+      &self.export_segments,
       &self.config,
       chart,
       &mut self.sigs,
@@ -206,6 +213,18 @@ impl Compiler {
     let spec_id = self.specs.lookup[entrypoint][&Vec::new()];
     let spec = self.specs.specs[spec_id].as_ref().unwrap();
     table.add_name(spec.name.clone())
+  }
+
+  pub fn entrypoint_names(&mut self, table: &mut Table) -> Vec<NameId> {
+    let guide = Guide::build(table);
+    let mut names = Vec::new();
+    if self.resolutions.main.is_some() {
+      names.push(guide.main);
+    }
+    for id in self.resolutions.exports.clone() {
+      names.push(self.entrypoint_name(table, id));
+    }
+    names
   }
 
   pub fn insert_main_net(
