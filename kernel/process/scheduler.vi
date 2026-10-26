@@ -1,0 +1,14 @@
+
+fn process_step(process: &Process, &io: &IO) {
+  io.println("Hello, process!");
+}
+
+pub fn run(&processes: &Processes, &io: &IO) {
+  while io.forever() {
+    for i in 0..processes!.capacity() {
+      if processes!.at(i) is Some(process) {
+        process_step(process, &io);
+      }
+    }
+  }
+}

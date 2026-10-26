@@ -1,0 +1,111 @@
+
+use #root::data::{data, Array};
+
+pub struct* GenArray[T]({ slots: Array[Slot[T]], free: List[N32], len: N32 });
+
+pub struct* GenIndex({ index: N32, generation: N32 });
+
+pub mod GenArray {
+  pub fn new[T]() -> GenArray[T] {
+    GenArray({ slots: Array::empty, free: List::empty, len: 0 })
+  }
+
+  pub fn .insert[T](&self: &GenArray[T], value: T) -> GenIndex {
+    let (index, generation) = if self.free.pop_front() is Some(index) {
+      let &slot = self.slots.at(index).assume();
+      let old_value = replace(&slot.value, Some(value));
+
+      safe erase_none(old_value);
+
+      (index, slot.generation)
+    } else {
+      let index = self.slots.len();
+
+      self.slots.push_back(Slot({ generation: 0, value: Some(value) }));
+
+      (index, 0)
+    };
+
+    self.len += 1;
+
+    GenIndex({ index, generation })
+  }
+
+  pub fn .remove[T](&self: &GenArray[T], index: GenIndex) -> Option[T] {
+    if index.index >= self.slots.len() {
+      return None();
+    }
+
+    let &slot = self.slots.at(index.index).assume();
+
+    if slot.generation == index.generation and Option::take(&slot.value) is Some(value) {
+      if slot.generation < N32::maximum {
+        self.free.push_back(index.index);
+        slot.generation += 1;
+      }
+
+      self.len -= 1;
+
+      Some(value)
+    } else {
+      None()
+    }
+  }
+
+  pub fn .at[T](&self: &GenArray[T], index: GenIndex) -> Option[&T] {
+    if index.index >= self.slots.len() {
+      return None();
+    }
+
+    let &slot = self.slots.at(index.index).assume();
+
+    if slot.generation == index.generation {
+      Option::as_ref(&slot.value)
+    } else {
+      None()
+    }
+  }
+
+  pub fn .len[T](&self: &GenArray[T]) -> N32 {
+    self.len
+  }
+
+  pub fn .capacity[T](&self: &GenArray[T]) -> N32 {
+    self.slots.len()
+  }
+
+  pub fn .for_each[T, F*; fn F(T)](self: GenArray[T], f: F) {
+    let GenArray({ slots, free, len }) = self;
+
+    slots.for_each(fn* (slot) {
+      let Slot({ generation, value }) = slot;
+
+      if value is Some(value) {
+        f(value)
+      }
+    })
+  }
+
+  pub fn map_unordered[T, U, F*; fn F(T) -> U](
+    GenArray({ slots, free, len }): GenArray[T],
+    f: F,
+  ) -> GenArray[U] {
+    let slots = slots.map_unordered(fn* (slot) {
+      let Slot({ generation, value }) = slot;
+
+      let value = if value is Some(value) { Some(f(value)) } else { None() };
+
+      Slot({ generation, value })
+    });
+
+    GenArray({ slots, free, len })
+  }
+}
+
+pub impl iter[T]: data::Iterator::Iterate[GenArray[T], Iter[T], T] {
+  fn iter(self: GenArray[T]) -> Iter[T] {
+    let GenArray({ slots, free, len }) = self;
+
+    Iter((slots as List).iter())
+  }
+}

@@ -33,7 +33,9 @@ pub fn main(&io: &IO) {
   writer.write(" world!\n".iter());
   writer.write("Joe, Biden!\n".iter());
 
-  io_loop(&io, &writer_backend);
+  //io_loop(&io, &writer_backend);
+
+  process::scheduler::run(&processes, &io);
 
   while processes.try_drop() is Some(p) {
     processes = p;

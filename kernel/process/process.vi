@@ -1,7 +1,9 @@
 
-use lib::generational::{GenArray, GenIndex};
+use lib::generational::GenArray::{GenArray, GenIndex};
 use #root::{Ext, debug::error, util::erase};
 use ipc::stream::{ext_reader, ext_writer};
+
+pub mod scheduler;
 
 pub struct Process(
   { task: Task[ProcessOutput], stdin: ReaderBackend[Char], stdout: WriterBackend[Char] }

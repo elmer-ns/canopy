@@ -1,0 +1,28 @@
+
+use #root::data;
+
+pub mod GenArray;
+pub mod GenList;
+
+pub struct* Slot[T]({ generation: N32, value: Option[T] });
+
+pub struct* Iter[T](List::Iter[Slot[T]]);
+
+pub mod Iter {
+  pub impl [T]: data::Iterator[Iter[T], T] {
+    fn advance(Iter[T](iter)) -> Option[(T, Iter[T])] {
+      loop {
+        break if iter.advance() is Some((Slot({ generation: _, value }), new_iter)) {
+          iter = new_iter;
+          if value is Some(value) {
+            Some((value, Iter(iter)))
+          } else {
+            continue;
+          }
+        } else {
+          None()
+        };
+      }
+    }
+  }
+}
