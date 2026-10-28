@@ -7,15 +7,35 @@ pub mod GenList;
 pub struct* Slot[T]({ generation: N32, value: Option[T] });
 
 pub struct* Iter[T](List::Iter[Slot[T]]);
+pub struct* IterRef[T](List::IterRef[Slot[T]]);
 
 pub mod Iter {
   pub impl [T]: data::Iterator[Iter[T], T] {
     fn advance(Iter[T](iter)) -> Option[(T, Iter[T])] {
       loop {
-        break if iter.advance() is Some((Slot({ generation: _, value }), new_iter)) {
-          iter = new_iter;
+        break if iter.advance() is Some((Slot({ generation: _, value }), new)) {
+          iter = new;
           if value is Some(value) {
             Some((value, Iter(iter)))
+          } else {
+            continue;
+          }
+        } else {
+          None()
+        };
+      }
+    }
+  }
+}
+
+pub mod IterRef {
+  pub impl [T]: data::Iterator[IterRef[T], &T] {
+    fn advance(IterRef[T](iter_ref)) -> Option[(&T, IterRef[T])] {
+      loop {
+        break if iter_ref.advance() is Some((&Slot({ generation: _, value }), new)) {
+          iter_ref = new;
+          if value.as_ref() is Some(value) {
+            Some((value, IterRef(iter_ref)))
           } else {
             continue;
           }

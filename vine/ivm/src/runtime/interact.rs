@@ -29,7 +29,7 @@ impl<'ivm> Runtime<'ivm, '_> {
         {
           self.flags.ext_erase = true;
           eprintln!(
-            "illegal erase! for ty: {:?}",
+            "illegal erase! for ty: {}",
             if a.tag() == ExtVal {
               unsafe { a.as_ext_val() }.ty_id()
             } else {

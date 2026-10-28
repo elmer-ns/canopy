@@ -1,7 +1,8 @@
 use std::{
-  any::TypeId,
+  any::{TypeId, type_name},
   marker::PhantomData,
   mem::{ManuallyDrop, transmute_copy},
+  println,
 };
 
 use ivy::name::{NameId, Table};

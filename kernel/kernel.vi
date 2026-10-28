@@ -2,6 +2,7 @@
 pub mod lib;
 pub mod process;
 pub mod ipc;
+pub mod helpers;
 
 use process::Processes;
 use ipc::stream::{Reader, ReaderBackend, WriteRequest, WriteResponse, Writer, WriterBackend};
@@ -34,6 +35,10 @@ pub fn main(&io: &IO) {
   writer.write("Joe, Biden!\n".iter());
 
   //io_loop(&io, &writer_backend);
+
+  let shell = helpers::shell();
+
+  let pid_shell = processes.spawn(shell);
 
   process::scheduler::run(&processes, &io);
 

@@ -1,5 +1,5 @@
 
-use #root::{Ext::{Ext, Unknown}, data::Iterator, util::transmute};
+use #root::{Ext::{Ext, Unknown}, data::Iterator::{Iterator, Iterate}, util::transmute};
 
 pub struct Reader[T]({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse[T]] });
 pub mod Reader {
@@ -93,7 +93,7 @@ pub mod Writer {
     (writer, backend)
   }
 
-  pub fn .write[T, I; Ext[T], Iterator[I, T]](&self: &Writer[T], data: I) -> WriteResponse[T] {
+  pub fn .write[D, T, I; Ext[T], Iterator[I, T]](&self: &Writer[T], data: I) -> WriteResponse[T] {
     let data = data.collect[List]();
 
     self.requests.send(WriteRequest(data));
@@ -151,10 +151,10 @@ pub mod WriterBackend {
   }
 
   pub fn .handle_requests[
-    T, F?;
+    T, F*;
     Ext[T], fn F(WriteRequest[T]) -> WriteResponse[T]
   ](&self: &WriterBackend[T], f: F) {
-    if self.requests.recv() is Some(request) {
+    while self.requests.recv() is Some(request) {
       let response = f(request);
       self.responses.send(response);
     }

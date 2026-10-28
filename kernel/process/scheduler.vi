@@ -1,14 +1,38 @@
 
-fn process_step(process: &Process, &io: &IO) {
-  io.println("Hello, process!");
+fn process_step(&Process({ state, stdin, stdout }): &Process, &io: &IO) {
+  //io.println("Hello, process!");
+
+  state = match state {
+    ProcessState::Running(task) {
+      match task.poll(10) {
+        TaskPoll::Done(output) {
+          debug::log("process finished");
+          ProcessState::Finished(output)
+        }
+        TaskPoll::Remaining(task) {
+          debug::log("nope");
+          ProcessState::Running(task)
+        }
+      }
+    }
+    s { s }
+  };
+
+  //   stdout.handle_requests(fn* (WriteRequest(list)) {
+  //     for char in list {
+  //       io.print_char(char);
+  //     }
+  //
+  //     WriteResponse::Complete()
+  //   });
 }
 
 pub fn run(&processes: &Processes, &io: &IO) {
+  io.println("Hey, it's me, its verity!");
+
   while io.forever() {
-    for i in 0..processes!.capacity() {
-      if processes!.at(i) is Some(process) {
-        process_step(process, &io);
-      }
+    for process in processes!.iter_ref() {
+      process_step(process, &io);
     }
   }
 }

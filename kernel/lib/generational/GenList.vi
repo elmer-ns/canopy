@@ -1,5 +1,5 @@
 
-use #root::data;
+use #root::data::{data, Iterator::Iterate};
 
 pub struct* GenList[T]({ slots: List[Slot[T]], free: List[N32], len: N32 });
 
@@ -107,5 +107,13 @@ pub impl iter[T]: data::Iterator::Iterate[GenList[T], Iter[T], T] {
     let GenList({ slots, free, len }) = self;
 
     Iter(slots.iter())
+  }
+}
+
+pub impl iter_ref[T]: data::Iterator::Iterate[&GenList[T], IterRef[T], &T] {
+  fn iter(self: &GenList[T]) -> IterRef[T] {
+    let &GenList({ slots, free, len }) = self;
+
+    IterRef(Iterate::iter(&slots))
   }
 }

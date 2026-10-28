@@ -1,20 +1,40 @@
 
-use lib::generational::GenArray::{GenArray, GenIndex};
+use lib::generational::GenList::{GenList, GenIndex};
 use #root::{Ext, debug::error, util::erase};
 use ipc::stream::{ext_reader, ext_writer};
 
 pub mod scheduler;
 
+pub enum ProcessState {
+  Running(Task[ProcessOutput]),
+  Finished(ProcessOutput),
+}
+
 pub struct Process(
-  { task: Task[ProcessOutput], stdin: ReaderBackend[Char], stdout: WriterBackend[Char] }
+  { state: ProcessState, stdin: ReaderBackend[Char], stdout: WriterBackend[Char] }
 );
 pub struct* ProcessId(GenIndex);
 
-pub struct Processes(GenArray[Process]);
+pub struct Processes(GenList[Process]);
 
 pub mod Processes {
   pub fn new() -> Processes {
-    Processes(GenArray::new())
+    Processes(GenList::new())
+  }
+
+  pub fn .spawn(&self: &Processes, graft: Graft) -> ProcessId {
+    let (stdin, stdin_backend) = Reader::new[Char]();
+    let (stdout, stdout_backend) = Writer::new[Char]();
+
+    let input = ProcessInput({ stdin, stdout });
+
+    let state = ProcessState::Running(spawn_task[ProcessInput, ProcessOutput](graft, input));
+
+    let process = Process({ state, stdin: stdin_backend, stdout: stdout_backend });
+
+    let index = self!.insert(process);
+
+    ProcessId(index)
   }
 
   pub fn .try_drop(Processes(array): Processes) -> Option[Processes] {
@@ -31,22 +51,11 @@ pub mod Processes {
 }
 
 pub struct ProcessInput(pub { stdin: Reader[Char], stdout: Writer[Char] });
+pub mod ProcessInput {
+  pub impl : Ext[ProcessInput] = Ext::struct_;
+}
+
 pub struct ProcessOutput(pub { stdin: Reader[Char], stdout: Writer[Char] });
-
-pub impl ext_pinput: Ext[ProcessInput] = Ext::struct_;
-pub impl ext_poutput: Ext[ProcessOutput] = Ext::struct_;
-
-pub fn .spawn_process(&self: &Processes, graft: Graft) -> ProcessId {
-  let (stdin, stdin_backend) = Reader::new[Char]();
-  let (stdout, stdout_backend) = Writer::new[Char]();
-
-  let input = ProcessInput({ stdin, stdout });
-
-  let task = spawn_task[ProcessInput, ProcessOutput](graft, input);
-
-  let process = Process({ task, stdin: stdin_backend, stdout: stdout_backend });
-
-  let index = self!.insert(process);
-
-  ProcessId(index)
+pub mod ProcessOutput {
+  pub impl : Ext[ProcessOutput] = Ext::struct_;
 }
