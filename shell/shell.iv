@@ -38,8 +38,24 @@
   ^ = ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:n32 ivm:eraser))))
 }
 
+vi:synthetic[vi:synthetic:composite_deconstruct#2] {
+  ^ = ivm:x(0 0)
+}
+
+vi:synthetic[vi:synthetic:composite_reconstruct#2] {
+  ^ = ivm:x(0 ivm:x(1 ivm:x(0 1)))
+}
+
 vi:synthetic[vi:synthetic:identity] {
   ^ = ivm:x(0 0)
+}
+
+vi:synthetic[vi:synthetic:composite_deconstruct#1] {
+  ^ = ivm:x(0 ivm:x(0 ivm:eraser))
+}
+
+vi:synthetic[vi:synthetic:composite_reconstruct#1] {
+  ^ = ivm:x(0 ivm:x(ivm:eraser 0))
 }
 
 :root::ops::Range::exclusive_iter::advance#2[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32] {
@@ -51,6 +67,339 @@ vi:synthetic[vi:synthetic:identity] {
 
 :root::ops::Range::exclusive_iter::advance#3[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32] {
   ^ = ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:n32 ivm:eraser)))
+}
+
+:root::Ext::identity::encode {
+  ^ = ivm:x(0 0)
+}
+
+:root::Ext::identity::decode {
+  ^ = ivm:x(0 0)
+}
+
+:root::Ext::decode::cast[:root::Ext::composite[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+  :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::composite::decode[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+    :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+      :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::composite::decode[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+  :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ],
+] {
+  ^ = ivm:x(ivm:ext:split[ivm:unpair](0 1) 2)
+  ivm:x(0 1) = ivm:x(3 4)
+  ivm:graft[:root::Ext::decode::cast[:kernel::ipc::stream::ext_reader[:root::Ext::identity]]] = ivm:x(3 5)
+  ivm:graft[:root::Ext::decode::cast[:root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ]]] = ivm:x(4 6)
+  ivm:graft[:root::derive::Composite::cast_reconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:stdin]]]] = ivm:x(ivm:x(5 6) 2)
+}
+
+:root::Ext::decode::cast[:kernel::ipc::stream::ext_reader[:root::Ext::identity]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::struct_::decode[
+    vi:synthetic:Struct[:kernel::ipc::stream::Reader],
+    :root::Ext::composite[
+      :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+      :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+      :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+      :root::Ext::singleton[
+        :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+        :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+      ],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::decode::cast[:root::Ext::singleton[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+  :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::singleton::decode[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ]] = ivm:x(0 1)
+}
+
+:root::derive::Composite::cast_reconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:stdin]]] {
+  ^ = ivm:x(ivm:x(0 1) 2)
+  ivm:graft[:root::derive::Composite::object::reconstruct[vi:synthetic:Object#2[:stdin]]] = ivm:x(0 ivm:x(1 2))
+}
+
+:root::Ext::struct_::decode[
+  vi:synthetic:Struct[:kernel::ipc::stream::Reader],
+  :root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+    ],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::util::transmute] = ivm:x(0 2)
+  ivm:graft[:root::Ext::decode::cast[:root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+    ],
+  ]]] = ivm:x(2 3)
+  ivm:graft[:root::derive::Struct::cast_reconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Reader]]] = ivm:x(3 1)
+}
+
+:root::Ext::decode::cast[:root::Ext::composite[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::composite::decode[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::derive::Struct::cast_reconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Reader]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:identity]] = ivm:x(0 1)
+}
+
+:root::Ext::composite::decode[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ],
+] {
+  ^ = ivm:x(ivm:ext:split[ivm:unpair](0 1) 2)
+  ivm:x(0 1) = ivm:x(3 4)
+  ivm:graft[:root::Ext::decode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request]]] = ivm:x(3 5)
+  ivm:graft[:root::Ext::decode::cast[:root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ]]] = ivm:x(4 6)
+  ivm:graft[:root::derive::Composite::cast_reconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:requests]]]] = ivm:x(ivm:x(5 6) 2)
+}
+
+:root::Ext::decode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::decode] = ivm:x(0 1)
+}
+
+:root::Ext::decode::cast[:root::Ext::singleton[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::singleton::decode[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ]] = ivm:x(0 1)
+}
+
+:root::derive::Composite::cast_reconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:requests]]] {
+  ^ = ivm:x(0 0)
+}
+
+:root::Ext::singleton::decode[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::util::transmute] = ivm:x(0 2)
+  ivm:graft[:root::Ext::decode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]]]] = ivm:x(2 3)
+  ivm:graft[:root::derive::Singleton::cast_reconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:responses]]]] = ivm:x(3 1)
+}
+
+:root::Ext::decode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::decode] = ivm:x(0 1)
+}
+
+:root::derive::Singleton::cast_reconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:responses]]] {
+  ^ = ivm:x(0 0)
+}
+
+:root::Ext::singleton::decode[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+  :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::util::transmute] = ivm:x(0 2)
+  ivm:graft[:root::Ext::decode::cast[:kernel::ipc::stream::ext_writer[:root::Ext::identity]]] = ivm:x(2 3)
+  ivm:graft[:root::derive::Singleton::cast_reconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]]]] = ivm:x(3 1)
+}
+
+:root::Ext::decode::cast[:kernel::ipc::stream::ext_writer[:root::Ext::identity]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::struct_::decode[
+    vi:synthetic:Struct[:kernel::ipc::stream::Writer],
+    :root::Ext::composite[
+      :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+      :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+      :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+      :root::Ext::singleton[
+        :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+        :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+      ],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::derive::Singleton::cast_reconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Singleton::object::reconstruct[vi:synthetic:Object#1[:stdout]]] = ivm:x(0 1)
+}
+
+:root::Ext::struct_::decode[
+  vi:synthetic:Struct[:kernel::ipc::stream::Writer],
+  :root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+    ],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::util::transmute] = ivm:x(0 2)
+  ivm:graft[:root::Ext::decode::cast[:root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+    ],
+  ]]] = ivm:x(2 3)
+  ivm:graft[:root::derive::Struct::cast_reconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Writer]]] = ivm:x(3 1)
+}
+
+:root::Ext::decode::cast[:root::Ext::composite[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::composite::decode[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::derive::Struct::cast_reconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Writer]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:identity]] = ivm:x(0 1)
+}
+
+:root::Ext::composite::decode[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ],
+] {
+  ^ = ivm:x(ivm:ext:split[ivm:unpair](0 1) 2)
+  ivm:x(0 1) = ivm:x(3 4)
+  ivm:graft[:root::Ext::decode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]]]] = ivm:x(3 5)
+  ivm:graft[:root::Ext::decode::cast[:root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ]]] = ivm:x(4 6)
+  ivm:graft[:root::derive::Composite::cast_reconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:requests]]]] = ivm:x(ivm:x(5 6) 2)
+}
+
+:root::Ext::decode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::decode] = ivm:x(0 1)
+}
+
+:root::Ext::decode::cast[:root::Ext::singleton[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::singleton::decode[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::singleton::decode[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::util::transmute] = ivm:x(0 2)
+  ivm:graft[:root::Ext::decode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]]]] = ivm:x(2 3)
+  ivm:graft[:root::derive::Singleton::cast_reconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:responses]]]] = ivm:x(3 1)
+}
+
+:root::Ext::decode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::decode] = ivm:x(0 1)
+}
+
+:root::derive::Singleton::object::reconstruct[vi:synthetic:Object#1[:stdout]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:composite_reconstruct#1]] = ivm:x(0 ivm:x(ivm:eraser 1))
+}
+
+:root::derive::Composite::object::reconstruct[vi:synthetic:Object#2[:stdin]] {
+  ^ = ivm:x(0 ivm:x(1 2))
+  ivm:graft[vi:synthetic[vi:synthetic:composite_reconstruct#2]] = ivm:x(0 ivm:x(1 2))
 }
 
 :root::Ext::result::decode#2[:root::Ext::identity, :root::Ext::nil] {
@@ -151,6 +500,357 @@ vi:synthetic[vi:synthetic:identity] {
   )
 }
 
+:root::Ext::encode::cast[:root::Ext::composite[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+  :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::composite::encode[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+    :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+      :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::composite::encode[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+  :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Composite::cast_deconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:stdin]]]] = ivm:x(0 ivm:x(2 3))
+  ivm:graft[:root::Ext::encode::cast[:kernel::ipc::stream::ext_reader[:root::Ext::identity]]] = ivm:x(2 ivm:ext:merge[ivm:pair](4 1))
+  ivm:graft[:root::Ext::encode::cast[:root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ]]] = ivm:x(3 4)
+}
+
+:root::derive::Composite::cast_deconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:stdin]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Composite::object::deconstruct[vi:synthetic:Object#2[:stdin]]] = ivm:x(0 1)
+}
+
+:root::Ext::encode::cast[:kernel::ipc::stream::ext_reader[:root::Ext::identity]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::struct_::encode[
+    vi:synthetic:Struct[:kernel::ipc::stream::Reader],
+    :root::Ext::composite[
+      :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+      :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+      :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+      :root::Ext::singleton[
+        :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+        :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+      ],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::encode::cast[:root::Ext::singleton[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+  :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::singleton::encode[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+    :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+  ]] = ivm:x(0 1)
+}
+
+:root::derive::Composite::object::deconstruct[vi:synthetic:Object#2[:stdin]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:composite_deconstruct#2]] = ivm:x(0 1)
+}
+
+:root::Ext::struct_::encode[
+  vi:synthetic:Struct[:kernel::ipc::stream::Reader],
+  :root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+    ],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Struct::cast_deconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Reader]]] = ivm:x(0 2)
+  ivm:graft[:root::Ext::encode::cast[:root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+    ],
+  ]]] = ivm:x(2 3)
+  ivm:graft[:root::util::transmute] = ivm:x(3 1)
+}
+
+:root::derive::Struct::cast_deconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Reader]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:identity]] = ivm:x(0 1)
+}
+
+:root::Ext::encode::cast[:root::Ext::composite[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::composite::encode[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::composite::encode[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Composite::cast_deconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:requests]]]] = ivm:x(0 ivm:x(2 3))
+  ivm:graft[:root::Ext::encode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request]]] = ivm:x(2 ivm:ext:merge[ivm:pair](4 1))
+  ivm:graft[:root::Ext::encode::cast[:root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ]]] = ivm:x(3 4)
+}
+
+:root::derive::Composite::cast_deconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:requests]]] {
+  ^ = ivm:x(0 0)
+}
+
+:root::Ext::encode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_read_request]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::encode] = ivm:x(0 1)
+}
+
+:root::Ext::encode::cast[:root::Ext::singleton[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::singleton::encode[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::singleton::encode[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Singleton::cast_deconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:responses]]]] = ivm:x(0 2)
+  ivm:graft[:root::Ext::encode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]]]] = ivm:x(2 3)
+  ivm:graft[:root::util::transmute] = ivm:x(3 1)
+}
+
+:root::derive::Singleton::cast_deconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:responses]]] {
+  ^ = ivm:x(0 0)
+}
+
+:root::Ext::encode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_read_response[:root::Ext::identity]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::encode] = ivm:x(0 1)
+}
+
+:root::Ext::singleton::encode[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+  :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Singleton::cast_deconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]]]] = ivm:x(0 2)
+  ivm:graft[:root::Ext::encode::cast[:kernel::ipc::stream::ext_writer[:root::Ext::identity]]] = ivm:x(2 3)
+  ivm:graft[:root::util::transmute] = ivm:x(3 1)
+}
+
+:root::derive::Singleton::cast_deconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Singleton::object::deconstruct[vi:synthetic:Object#1[:stdout]]] = ivm:x(0 1)
+}
+
+:root::Ext::encode::cast[:kernel::ipc::stream::ext_writer[:root::Ext::identity]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::struct_::encode[
+    vi:synthetic:Struct[:kernel::ipc::stream::Writer],
+    :root::Ext::composite[
+      :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+      :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+      :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+      :root::Ext::singleton[
+        :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+        :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+      ],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::derive::Singleton::object::deconstruct[vi:synthetic:Object#1[:stdout]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:composite_deconstruct#1]] = ivm:x(0 ivm:x(1 2))
+  ivm:graft[:root::util::erase::drop] = ivm:x(2 ivm:eraser)
+}
+
+:root::Ext::struct_::encode[
+  vi:synthetic:Struct[:kernel::ipc::stream::Writer],
+  :root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+    ],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Struct::cast_deconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Writer]]] = ivm:x(0 2)
+  ivm:graft[:root::Ext::encode::cast[:root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+    ],
+  ]]] = ivm:x(2 3)
+  ivm:graft[:root::util::transmute] = ivm:x(3 1)
+}
+
+:root::derive::Struct::cast_deconstruct::cast[vi:synthetic:Struct[:kernel::ipc::stream::Writer]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:identity]] = ivm:x(0 1)
+}
+
+:root::Ext::encode::cast[:root::Ext::composite[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::composite::encode[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+    :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+      :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::composite::encode[
+  :root::derive::Composite::object[vi:synthetic:Object#2[:requests]],
+  :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:responses]]],
+  :root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]],
+  :root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Composite::cast_deconstruct::cast[:root::derive::Composite::object[vi:synthetic:Object#2[:requests]]]] = ivm:x(0 ivm:x(2 3))
+  ivm:graft[:root::Ext::encode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]]]] = ivm:x(2 ivm:ext:merge[ivm:pair](4 1))
+  ivm:graft[:root::Ext::encode::cast[:root::Ext::singleton[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ]]] = ivm:x(3 4)
+}
+
+:root::Ext::encode::cast[:root::Channel::ext_sender[:kernel::ipc::stream::ext_write_request[:root::Ext::identity]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::encode] = ivm:x(0 1)
+}
+
+:root::Ext::encode::cast[:root::Ext::singleton[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::singleton::encode[
+    :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+    :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::singleton::encode[
+  :root::derive::Singleton::object[vi:synthetic:Object#1[:responses]],
+  :root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Singleton::cast_deconstruct::cast[:root::derive::Singleton::object[vi:synthetic:Object#1[:responses]]]] = ivm:x(0 2)
+  ivm:graft[:root::Ext::encode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]]]] = ivm:x(2 3)
+  ivm:graft[:root::util::transmute] = ivm:x(3 1)
+}
+
+:root::Ext::encode::cast[:root::Channel::ext_receiver[:kernel::ipc::stream::ext_write_response[:root::Ext::identity]]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::identity::encode] = ivm:x(0 1)
+}
+
+:shell::entry {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::decode::cast[:kernel::process::ProcessInput]] = ivm:x(0 ivm:x(2 3))
+  ivm:graft[:root::unicode::String::iter::iter] = ivm:x(ivm:x(ivm:n32#14 ivm:x(ivm:x(ivm:n32#72 ivm:x(ivm:n32#101 ivm:x(ivm:n32#108 ivm:x(ivm:n32#108 ivm:x(ivm:n32#111 ivm:x(ivm:n32#44 ivm:x(ivm:n32#32 ivm:x(ivm:n32#115 ivm:x(ivm:n32#104 ivm:x(ivm:n32#101 ivm:x(ivm:n32#108 ivm:x(ivm:n32#108 ivm:x(ivm:n32#33 ivm:x(ivm:n32#10 4)))))))))))))) 4)) 5)
+  ivm:graft[:kernel::ipc::stream::Writer::write[:root::Ext::identity, :root::data::List::Iter]] = ivm:x(
+    ivm:x(3 6)
+    ivm:x(5 7)
+  )
+  ivm:graft[:root::util::erase::drop] = ivm:x(7 ivm:eraser)
+  ivm:graft[:root::Ext::encode::cast[:kernel::process::ProcessOutput]] = ivm:x(ivm:x(2 6) 1)
+}
+
+:root::Ext::decode::cast[:kernel::process::ProcessInput] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::struct_::decode[
+    vi:synthetic:Struct[:kernel::process::ProcessInput],
+    :root::Ext::composite[
+      :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+      :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+      :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+      :root::Ext::singleton[
+        :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+        :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+      ],
+    ],
+  ]] = ivm:x(0 1)
+}
+
 :kernel::ipc::stream::Writer::write[:root::Ext::identity, :root::data::List::Iter] {
   ^ = ivm:x(
     ivm:x(ivm:x(0 1) 2)
@@ -163,6 +863,53 @@ vi:synthetic[vi:synthetic:identity] {
   )
   ivm:graft[:root::util::erase::drop] = ivm:x(7 ivm:eraser)
   ivm:x(ivm:x(ivm:x(6 1) 2) 4) = ivm:graft[:kernel::ipc::stream::Writer::write#1[:root::Ext::identity, :root::data::List::Iter]]
+}
+
+:root::Ext::encode::cast[:kernel::process::ProcessOutput] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::Ext::struct_::encode[
+    vi:synthetic:Struct[:kernel::process::ProcessOutput],
+    :root::Ext::composite[
+      :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+      :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+      :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+      :root::Ext::singleton[
+        :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+        :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+      ],
+    ],
+  ]] = ivm:x(0 1)
+}
+
+:root::Ext::struct_::decode[
+  vi:synthetic:Struct[:kernel::process::ProcessInput],
+  :root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+    :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+      :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+    ],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::util::transmute] = ivm:x(0 2)
+  ivm:graft[:root::Ext::decode::cast[:root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+    :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+      :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+    ],
+  ]]] = ivm:x(2 3)
+  ivm:graft[:root::derive::Struct::cast_reconstruct::cast[vi:synthetic:Struct[:kernel::process::ProcessInput]]] = ivm:x(3 1)
+}
+
+:root::derive::Struct::cast_reconstruct::cast[vi:synthetic:Struct[:kernel::process::ProcessInput]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:identity]] = ivm:x(0 1)
 }
 
 :root::data::List::collect[:root::data::List::Iter] {
@@ -367,15 +1114,33 @@ vi:synthetic[vi:synthetic:identity] {
   ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
 }
 
-:shell::entry {
-  ^ = ivm:x(
-    ivm:x(0 1)
-    ivm:x(0 2)
-  )
-  ivm:graft[:root::unicode::String::iter::iter] = ivm:x(ivm:x(ivm:n32#13 ivm:x(ivm:x(ivm:n32#72 ivm:x(ivm:n32#101 ivm:x(ivm:n32#108 ivm:x(ivm:n32#108 ivm:x(ivm:n32#111 ivm:x(ivm:n32#44 ivm:x(ivm:n32#32 ivm:x(ivm:n32#115 ivm:x(ivm:n32#104 ivm:x(ivm:n32#101 ivm:x(ivm:n32#108 ivm:x(ivm:n32#108 ivm:x(ivm:n32#33 3))))))))))))) 3)) 4)
-  ivm:graft[:kernel::ipc::stream::Writer::write[:root::Ext::identity, :root::data::List::Iter]] = ivm:x(
-    ivm:x(1 2)
-    ivm:x(4 5)
-  )
-  ivm:graft[:root::util::erase::drop] = ivm:x(5 ivm:eraser)
+:root::Ext::struct_::encode[
+  vi:synthetic:Struct[:kernel::process::ProcessOutput],
+  :root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+    :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+      :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+    ],
+  ],
+] {
+  ^ = ivm:x(0 1)
+  ivm:graft[:root::derive::Struct::cast_deconstruct::cast[vi:synthetic:Struct[:kernel::process::ProcessOutput]]] = ivm:x(0 2)
+  ivm:graft[:root::Ext::encode::cast[:root::Ext::composite[
+    :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
+    :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
+    :kernel::ipc::stream::ext_reader[:root::Ext::identity],
+    :root::Ext::singleton[
+      :root::derive::Singleton::object[vi:synthetic:Object#1[:stdout]],
+      :kernel::ipc::stream::ext_writer[:root::Ext::identity],
+    ],
+  ]]] = ivm:x(2 3)
+  ivm:graft[:root::util::transmute] = ivm:x(3 1)
+}
+
+:root::derive::Struct::cast_deconstruct::cast[vi:synthetic:Struct[:kernel::process::ProcessOutput]] {
+  ^ = ivm:x(0 1)
+  ivm:graft[vi:synthetic[vi:synthetic:identity]] = ivm:x(0 1)
 }

@@ -7,37 +7,10 @@ pub mod helpers;
 use process::Processes;
 use ipc::stream::{Reader, ReaderBackend, WriteRequest, WriteResponse, Writer, WriterBackend};
 
-pub fn io_loop(&io: &IO, &rx: &WriterBackend[Char]) {
-  while io.forever() {
-    rx.handle_requests(fn* (data) {
-      let WriteRequest(data) = data;
-
-      for char in data {
-        io.print_char(char)
-      }
-
-      io.flush()
-
-      WriteResponse::Complete()
-    });
-  }
-}
-
 pub fn main(&io: &IO) {
-  //debug::log("MAIN");
-
   let processes = Processes::new();
 
-  let (writer, writer_backend) = Writer::new[Char]();
-
-  writer.write("Hello,".iter());
-  writer.write(" world!\n".iter());
-  writer.write("Joe, Biden!\n".iter());
-
-  //io_loop(&io, &writer_backend);
-
   let shell = helpers::shell();
-
   let pid_shell = processes.spawn(shell);
 
   process::scheduler::run(&processes, &io);
@@ -45,6 +18,4 @@ pub fn main(&io: &IO) {
   while processes.try_drop() is Some(p) {
     processes = p;
   }
-
-  writer_backend.drop_writer(writer);
 }

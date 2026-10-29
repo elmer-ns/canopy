@@ -1,10 +1,11 @@
 
 use #kernel::{ipc::stream::{Reader, Writer}, process::{ProcessInput, ProcessOutput}};
+use #root::Ext;
 
-pub fn entry(input: ProcessInput) -> ProcessOutput {
-  let ProcessInput({ stdin, stdout }) = input;
+pub fn entry(input: Ext[ProcessInput]) -> Ext[ProcessOutput] {
+  let ProcessInput({ stdin, stdout }) = input as ProcessInput;
 
-  stdout.write("Hello, shell!".iter());
+  stdout.write("Hello, shell!\n".iter());
 
-  ProcessOutput({ stdin, stdout })
+  ProcessOutput({ stdin, stdout }) as Ext
 }

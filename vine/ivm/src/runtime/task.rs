@@ -3,8 +3,13 @@ use std::{collections::HashMap, debug_assert, panic};
 use vine_util::idx::RangeExt;
 
 use crate::{
-  host::ext::ExtTyRegister, runtime::{
-    PairQueue, Runtime, ext::{ExtTyCastStatic, ExtVal}, port::{Port, Tag}, wire::Wire, word::Word,
+  host::ext::ExtTyRegister,
+  runtime::{
+    PairQueue, Runtime,
+    ext::{ExtTyCastStatic, ExtVal},
+    port::{Port, Tag},
+    wire::Wire,
+    word::Word,
   },
 };
 
@@ -144,6 +149,7 @@ impl<'ivm> SingleThreadedTaskHandler<'ivm> {
     let out_val = if out.tag() == Tag::ExtVal {
       unsafe { out.as_ext_val() }
     } else {
+      // TODO: Get rid of panic, replace with error probably
       panic!("task output port must be an ExtVal, but it's a {:?}", out.tag())
     };
 

@@ -2,6 +2,7 @@ use std::{
   collections::{HashMap, hash_map::Entry},
   fmt::Write,
   mem::take,
+  vec,
 };
 
 use vine_util::{idx::Counter, new_idx};
@@ -256,17 +257,21 @@ impl TreeNet {
     }
 
     fn visit(trees: &mut HashMap<Wire, TreeNode>, wire_links: &mut WireLinks, tree: &mut TreeNode) {
-      match tree {
-        TreeNode::Wire(wire) => {
-          *wire = wire_links.canonicalize(*wire);
-          if let Some(extracted) = trees.remove(wire) {
-            *tree = extracted;
-            visit(trees, wire_links, tree);
+      let mut stack = vec![tree];
+
+      while let Some(tree) = stack.pop() {
+        match tree {
+          TreeNode::Wire(wire) => {
+            *wire = wire_links.canonicalize(*wire);
+            if let Some(extracted) = trees.remove(wire) {
+              *tree = extracted;
+              stack.push(tree);
+            }
           }
-        }
-        TreeNode::Node(_, children) => {
-          for child in children {
-            visit(trees, wire_links, child);
+          TreeNode::Node(_, children) => {
+            for child in children {
+              stack.push(child);
+            }
           }
         }
       }

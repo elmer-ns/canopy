@@ -4,27 +4,21 @@ fn process_step(&Process({ state, stdin, stdout }): &Process, &io: &IO) {
 
   state = match state {
     ProcessState::Running(task) {
-      match task.poll(10) {
-        TaskPoll::Done(output) {
-          debug::log("process finished");
-          ProcessState::Finished(output)
-        }
-        TaskPoll::Remaining(task) {
-          debug::log("nope");
-          ProcessState::Running(task)
-        }
+      match task.poll(1) {
+        TaskPoll::Done(output) { ProcessState::Finished(output) }
+        TaskPoll::Remaining(task) { ProcessState::Running(task) }
       }
     }
     s { s }
   };
 
-  //   stdout.handle_requests(fn* (WriteRequest(list)) {
-  //     for char in list {
-  //       io.print_char(char);
-  //     }
-  //
-  //     WriteResponse::Complete()
-  //   });
+  stdout.handle_requests(fn* (WriteRequest(list)) {
+    for char in list {
+      io.print_char(char);
+    }
+
+    WriteResponse::Complete()
+  });
 }
 
 pub fn run(&processes: &Processes, &io: &IO) {

@@ -2,5 +2,7 @@
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../.."
 
-exec vinedev build "${PROJECT_ROOT}/shell" --lib "${PROJECT_ROOT}/kernel" --out "${PROJECT_ROOT}/shell/shell.iv" --no-main --export entry \
+vinedev build "${PROJECT_ROOT}/shell" --lib "${PROJECT_ROOT}/kernel" --out "${PROJECT_ROOT}/shell/shell.iv" --no-main --export entry \
     -- "$@"
+
+python3 "${PROJECT_ROOT}/normalize_ivy.py" "${PROJECT_ROOT}/shell/shell.iv" > "${PROJECT_ROOT}/shell/shell.txt"
