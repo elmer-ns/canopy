@@ -1,5 +1,9 @@
 
-fn process_step(&Process({ state, stdin: _, stdout }): &Process, &io: &IO) {
+fn process_step(
+  &Process({ state, user: _, stdin: _, stdout }): &Process,
+  _processes: &Processes,
+  &io: &IO,
+) {
   //io.println("Hello, process!");
 
   state = match state {
@@ -12,13 +16,15 @@ fn process_step(&Process({ state, stdin: _, stdout }): &Process, &io: &IO) {
     s { s }
   };
 
-  stdout.handle_requests(fn* (WriteRequest(list)) {
-    for char in list {
-      io.print_char(char);
-    }
+  if &stdout is &Some(stdout) {
+    stdout.handle_requests(fn* (WriteRequest(list)) {
+      for char in list {
+        io.print_char(char);
+      }
 
-    WriteResponse::Complete()
-  });
+      WriteResponse::Complete()
+    });
+  };
 }
 
 pub fn run(&processes: &Processes, &io: &IO) {
@@ -26,7 +32,7 @@ pub fn run(&processes: &Processes, &io: &IO) {
 
   while io.forever() {
     for process in processes!.iter_ref() {
-      process_step(process, &io);
+      process_step(process, &processes, &io);
     }
   }
 }

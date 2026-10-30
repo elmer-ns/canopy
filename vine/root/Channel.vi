@@ -1,40 +1,22 @@
 
 use #root::util::{duplicate, erase};
 
-pub type Sender[T];
-pub type Receiver[T];
-
 pub type ChannelId;
 
-pub impl ext_id: Ext[ChannelId] = safe Ext::identity;
-pub impl fork_id: Fork[ChannelId] = safe duplicate;
-pub impl drop_id: Drop[ChannelId] = safe erase;
+pub mod ChannelId {
+  pub impl : Ext[ChannelId] = safe Ext::identity;
+  pub impl : Fork[ChannelId] = safe duplicate;
+  pub impl : Drop[ChannelId] = safe erase;
 
-pub impl eq_id: Eq[ChannelId] {
-  fn eq(&a: &ChannelId, &b: &ChannelId) -> Bool {
-    let is_eq: Ext[Bool] = safe $ivy { ${a} = vi:ext#1[ivm:channel:eq](${b} ^) };
-    is_eq as Bool
-  }
+  pub impl : Eq[ChannelId] {
+    fn eq(&a: &ChannelId, &b: &ChannelId) -> Bool {
+      let is_eq: Ext[Bool] = safe $ivy { ${a} = vi:ext#1[ivm:channel:eq](${b} ^) };
+      is_eq as Bool
+    }
 
-  fn ne(a: &ChannelId, b: &ChannelId) -> Bool {
-    !eq(a, b)
-  }
-}
-
-pub impl ext_sender[T; Ext[T]]: Ext[Sender[T]] = safe Ext::identity;
-pub impl ext_receiver[T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
-
-pub impl fork_sender[T]: Fork[Sender[T]] {
-  fn fork(self: &Sender[T]) -> Sender[T] {
-    let cloned = safe $ivy { ${self} = vi:ext#1[ivm:channel:sender:fork](^0 ${~self}) };
-
-    return cloned;
-  }
-}
-
-pub impl drop_sender[T]: Drop[Sender[T]] {
-  fn drop(self: Sender[T]) {
-    safe $ivy { ${self} = vi:ext#1[ivm:channel:sender:drop] }
+    fn ne(a: &ChannelId, b: &ChannelId) -> Bool {
+      !eq(a, b)
+    }
   }
 }
 
@@ -46,7 +28,25 @@ pub fn channel[T; Ext[T]]() -> (Sender[T], Receiver[T]) {
   (sender, receiver)
 }
 
+pub type Sender[T];
+
 pub mod Sender {
+  pub impl [T; Ext[T]]: Ext[Sender[T]] = safe Ext::identity;
+
+  pub impl [T]: Fork[Sender[T]] {
+    fn fork(self: &Sender[T]) -> Sender[T] {
+      let cloned = safe $ivy { ${self} = vi:ext#1[ivm:channel:sender:fork](^0 ${~self}) };
+
+      return cloned;
+    }
+  }
+
+  pub impl [T]: Drop[Sender[T]] {
+    fn drop(self: Sender[T]) {
+      safe $ivy { ${self} = vi:ext#1[ivm:channel:sender:drop] }
+    }
+  }
+
   pub fn .send[T; Ext[T]](&sender: &Sender[T], value: T) {
     safe $ivy { ${sender} = vi:ext#2[ivm:channel:send](${value as Ext} ${~sender}) };
   }
@@ -56,7 +56,11 @@ pub mod Sender {
   }
 }
 
+pub type Receiver[T];
+
 pub mod Receiver {
+  pub impl [T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
+
   pub fn .recv[T; Ext[T]](&receiver: &Receiver[T]) -> Option[T] {
     //debug::log("recv");
 

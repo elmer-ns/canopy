@@ -3,15 +3,19 @@ pub mod lib;
 pub mod process;
 pub mod ipc;
 pub mod helpers;
+pub mod user;
+pub mod fs;
+mod tty;
 
 use process::Processes;
 use ipc::stream::{Reader, ReaderBackend, WriteRequest, WriteResponse, Writer, WriterBackend};
+use user::UserId;
 
 pub fn main(&io: &IO) {
   let processes = Processes::new();
 
   let shell = helpers::shell();
-  let _pid_shell = processes.spawn(shell);
+  let _pid_shell = processes.spawn(shell, UserId::root());
 
   process::scheduler::run(&processes, &io);
 

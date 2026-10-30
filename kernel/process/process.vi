@@ -1,5 +1,6 @@
 
 use lib::generational::GenList::{GenList, GenIndex};
+use user::UserId;
 use #root::{Ext, debug::error, util::erase};
 
 pub mod scheduler;
@@ -10,7 +11,12 @@ pub enum ProcessState {
 }
 
 pub struct Process(
-  { state: ProcessState, stdin: ReaderBackend[Char], stdout: WriterBackend[Char] }
+  {
+    state: ProcessState,
+    user: UserId,
+    stdin: Option[ReaderBackend[Char]],
+    stdout: Option[WriterBackend[Char]],
+  }
 );
 pub struct* ProcessId(GenIndex);
 
@@ -21,7 +27,7 @@ pub mod Processes {
     Processes(GenList::new())
   }
 
-  pub fn .spawn(&self: &Processes, graft: Graft) -> ProcessId {
+  pub fn .spawn(&self: &Processes, graft: Graft, user: UserId) -> ProcessId {
     let (stdin, stdin_backend) = Reader::new[Char]();
     let (stdout, stdout_backend) = Writer::new[Char]();
 
@@ -29,7 +35,12 @@ pub mod Processes {
 
     let state = ProcessState::Running(spawn_task[ProcessInput, ProcessOutput](graft, input));
 
-    let process = Process({ state, stdin: stdin_backend, stdout: stdout_backend });
+    let process = Process({
+      state,
+      user,
+      stdin: Some(stdin_backend),
+      stdout: Some(stdout_backend),
+    });
 
     let index = self!.insert(process);
 
