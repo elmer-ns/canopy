@@ -1,0 +1,20 @@
+
+use ipc::stream::{ReaderBackend, WriterBackend};
+
+pub struct TTY(
+  { io: &IO, stdin: Option[WriterBackend[Char]], stdout: Option[ReaderBackend[Char]] }
+);
+
+pub mod TTY {
+  pub fn new(io: &IO) -> TTY {
+    TTY({ io, stdin: None(), stdout: None() })
+  }
+
+  pub fn end(self: TTY) ->
+    { stdin: Option[WriterBackend[Char]], stdout: Option[ReaderBackend[Char]] }
+  {
+    let TTY({ io: _, stdin, stdout }) = self;
+
+    { stdin, stdout }
+  }
+}
