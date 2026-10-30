@@ -1,6 +1,8 @@
 
 use #root::{Ext::{Ext, Unknown}, data::Iterator::{Iterator, Iterate}, util::transmute};
 
+pub mod print;
+
 pub struct Reader[T]({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse[T]] });
 pub mod Reader {
   pub fn new[T; Ext[T]]() -> (Reader[T], ReaderBackend[T]) {
@@ -107,6 +109,14 @@ pub mod Writer {
     };
 
     response
+  }
+
+  pub fn .print(&self: &Writer[Char], String(data): String) {
+    self.write(data.iter());
+  }
+  pub fn .println(&self: &Writer[Char], String(data): String) {
+    data.push_back('\n');
+    self.write(data.iter());
   }
 }
 

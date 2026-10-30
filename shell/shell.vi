@@ -5,7 +5,9 @@ use #root::Ext;
 pub fn entry(input: Ext[ProcessInput]) -> Ext[ProcessOutput] {
   let ProcessInput({ stdin, stdout }) = input as ProcessInput;
 
-  stdout.write("Hello, shell!\n".iter());
+  stdout.print("Hello, ");
+  stdout.println("shell!");
+  stdout.println("ahhhh!");
 
   ProcessOutput({ stdin, stdout }) as Ext
 }
