@@ -11,7 +11,7 @@ pub fn main(&io: &IO) {
   let processes = Processes::new();
 
   let shell = helpers::shell();
-  let pid_shell = processes.spawn(shell);
+  let _pid_shell = processes.spawn(shell);
 
   process::scheduler::run(&processes, &io);
 

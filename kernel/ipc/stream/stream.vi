@@ -1,10 +1,11 @@
 
-use #root::{Ext::{Ext, Unknown}, data::Iterator::{Iterator, Iterate}, util::transmute};
-
-pub mod print;
+use #root::{Ext::{Ext, Unknown}, data::Iterator, util::transmute};
 
 pub struct Reader[T]({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse[T]] });
+
 pub mod Reader {
+  pub impl [T; Ext[T]]: Ext[Reader[T]] = Ext::struct_;
+
   pub fn new[T; Ext[T]]() -> (Reader[T], ReaderBackend[T]) {
     let (s_req, r_req) = channel[ReadRequest]();
     let (s_res, r_res) = channel[ReadResponse[T]]();
@@ -31,10 +32,52 @@ pub mod Reader {
 }
 
 pub struct* ReadRequest(N32);
+
+pub mod ReadRequest {
+  pub impl : Ext[ReadRequest] = Ext::struct_;
+}
+
 pub enum* ReadResponse[T] {
   Data(List[T]),
   End(),
   Err(),
+}
+
+pub mod ReadResponse {
+  pub impl [T; Ext[T]]: Ext[ReadResponse[T]] {
+    fn encode(response: ReadResponse[T]) -> Ext[ReadResponse[T]] {
+      match response {
+        ReadResponse::Data(data) {
+          safe transmute[Ext[(N32, List[T])], Ext[ReadResponse[T]]]((0, data) as Ext)
+        }
+        ReadResponse::End() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((1, ()) as Ext) }
+        ReadResponse::Err() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((2, ()) as Ext) }
+      }
+    }
+
+    fn decode(response: Ext[ReadResponse[T]]) -> ReadResponse[T] {
+      let tuple = safe transmute[Ext[ReadResponse[T]], Ext[(N32, Ext[Unknown])]](response);
+      let (code, value) = tuple as (N32, Ext[Unknown]);
+
+      when {
+        code == 0 {
+          ReadResponse::Data(safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T])
+        }
+        code == 1 {
+          let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
+          ReadResponse::End()
+        }
+        code == 2 {
+          let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
+          ReadResponse::Err()
+        }
+        _ {
+          let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
+          ReadResponse::Err()
+        }
+      }
+    }
+  }
 }
 
 pub struct ReaderBackend[T](
@@ -84,7 +127,10 @@ pub mod ReaderBackend {
 }
 
 pub struct Writer[T]({ requests: Sender[WriteRequest[T]], responses: Receiver[WriteResponse[T]] });
+
 pub mod Writer {
+  pub impl [T; Ext[T]]: Ext[Writer[T]] = Ext::struct_;
+
   pub fn new[T; Ext[T]]() -> (Writer[T], WriterBackend[T]) {
     let (s_req, r_req) = channel[WriteRequest[T]]();
     let (s_res, r_res) = channel[WriteResponse[T]]();
@@ -171,9 +217,6 @@ pub mod WriterBackend {
   }
 }
 
-pub impl ext_reader[T; Ext[T]]: Ext[Reader[T]] = Ext::struct_;
-pub impl ext_writer[T; Ext[T]]: Ext[Writer[T]] = Ext::struct_;
-
 pub impl ext_write_request[T; Ext[T]]: Ext[WriteRequest[T]] = Ext::struct_;
 pub impl ext_write_response[T; Ext[T]]: Ext[WriteResponse[T]] {
   fn encode(response: WriteResponse[T]) -> Ext[WriteResponse[T]] {
@@ -207,40 +250,6 @@ pub impl ext_write_response[T; Ext[T]]: Ext[WriteResponse[T]] {
       _ {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
         WriteResponse::Err()
-      }
-    }
-  }
-}
-
-pub impl ext_read_request: Ext[ReadRequest] = Ext::struct_;
-pub impl ext_read_response[T; Ext[T]]: Ext[ReadResponse[T]] {
-  fn encode(response: ReadResponse[T]) -> Ext[ReadResponse[T]] {
-    match response {
-      ReadResponse::Data(data) {
-        safe transmute[Ext[(N32, List[T])], Ext[ReadResponse[T]]]((0, data) as Ext)
-      }
-      ReadResponse::End() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((1, ()) as Ext) }
-      ReadResponse::Err() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((2, ()) as Ext) }
-    }
-  }
-
-  fn decode(response: Ext[ReadResponse[T]]) -> ReadResponse[T] {
-    let tuple = safe transmute[Ext[ReadResponse[T]], Ext[(N32, Ext[Unknown])]](response);
-    let (code, value) = tuple as (N32, Ext[Unknown]);
-
-    when {
-      code == 0 { ReadResponse::Data(safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T]) }
-      code == 1 {
-        let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        ReadResponse::End()
-      }
-      code == 2 {
-        let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        ReadResponse::Err()
-      }
-      _ {
-        let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
-        ReadResponse::Err()
       }
     }
   }

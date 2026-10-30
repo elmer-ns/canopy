@@ -1,5 +1,5 @@
 
-fn process_step(&Process({ state, stdin, stdout }): &Process, &io: &IO) {
+fn process_step(&Process({ state, stdin: _, stdout }): &Process, &io: &IO) {
   //io.println("Hello, process!");
 
   state = match state {

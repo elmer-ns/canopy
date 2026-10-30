@@ -75,10 +75,10 @@ pub mod GenArray {
   }
 
   pub fn .for_each[T, F*; fn F(T)](self: GenArray[T], f: F) {
-    let GenArray({ slots, free, len }) = self;
+    let GenArray({ slots, free: _, len: _ }) = self;
 
     slots.for_each(fn* (slot) {
-      let Slot({ generation, value }) = slot;
+      let Slot({ generation: _, value }) = slot;
 
       if value is Some(value) {
         f(value)
@@ -104,7 +104,7 @@ pub mod GenArray {
 
 pub impl iter[T]: data::Iterator::Iterate[GenArray[T], Iter[T], T] {
   fn iter(self: GenArray[T]) -> Iter[T] {
-    let GenArray({ slots, free, len }) = self;
+    let GenArray({ slots, free: _, len: _ }) = self;
 
     Iter((slots as List).iter())
   }
