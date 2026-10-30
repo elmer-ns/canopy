@@ -1,4 +1,6 @@
 
+use util::transmute;
+
 #[impl(Show, Eq, Ord)]
 #[builtin = "Option"]
 pub enum* Option[T] {
@@ -9,6 +11,25 @@ pub enum* Option[T] {
 pub mod Option {
   pub impl [T]: Default[Option[T]] {
     const default: Option[T] = None();
+  }
+
+  pub impl [T; Ext[T]]: Ext[Option[T]] {
+    fn encode(value: Option[T]) -> Ext[Option[T]] {
+      let result = match value {
+        Some(value) { Ok(value) }
+        None() { Err(()) }
+      };
+
+      safe transmute[Ext[Result[T, ()]], Ext[Option[T]]](result as Ext[Result[T, ()]])
+    }
+    fn decode(value: Ext[Option[T]]) -> Option[T] {
+      let result = safe transmute[Ext[Option[T]], Ext[Result[T, ()]]](value) as Result[T, ()];
+
+      match result {
+        Ok(value) { Some(value) }
+        Err(_) { None() }
+      }
+    }
   }
 
   pub fn .map[T, U, F?; fn F(T) -> U](self: Option[T], f: F) -> Option[U] {
