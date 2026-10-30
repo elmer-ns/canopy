@@ -1,0 +1,8 @@
+
+pub struct* UserId(pub N32);
+
+pub mod UserId {
+  pub fn root() -> UserId {
+    UserId(0)
+  }
+}
