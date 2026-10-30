@@ -1,20 +1,49 @@
 
-use ipc::stream::{ReaderBackend, WriterBackend};
+use ipc::stream::{
+  ReadRequest,
+  ReadResponse,
+  ReaderBackend,
+  WriteRequest,
+  WriteResponse,
+  WriterBackend,
+};
 
 pub struct TTY(
-  { io: &IO, stdin: Option[WriterBackend[Char]], stdout: Option[ReaderBackend[Char]] }
+  { io: &IO, send_input: Option[ReaderBackend[Char]], get_output: Option[WriterBackend[Char]] }
 );
 
 pub mod TTY {
   pub fn new(io: &IO) -> TTY {
-    TTY({ io, stdin: None(), stdout: None() })
+    TTY({ io, send_input: None(), get_output: None() })
+  }
+
+  pub fn handle_io(&TTY({ io: &io, send_input, get_output }): &TTY) {
+    if &get_output is &Some(get_output) {
+      get_output.handle_requests(fn* (WriteRequest(data)) {
+        io.print(String(data));
+        WriteResponse::Complete()
+      });
+    }
+
+    if &send_input is &Some(send_input) {
+      send_input.handle_requests(fn* (ReadRequest(n)) {
+        let data = [];
+
+        while n > 0 and io.read_char() is Some(char) {
+          data.push_back(char)
+          n -= 1;
+        }
+
+        ReadResponse::Data(data)
+      });
+    }
   }
 
   pub fn end(self: TTY) ->
-    { stdin: Option[WriterBackend[Char]], stdout: Option[ReaderBackend[Char]] }
+    { send_input: Option[ReaderBackend[Char]], get_output: Option[WriterBackend[Char]] }
   {
-    let TTY({ io: _, stdin, stdout }) = self;
+    let TTY({ io: _, send_input, get_output }) = self;
 
-    { stdin, stdout }
+    { send_input, get_output }
   }
 }

@@ -31,7 +31,7 @@ pub mod Reader {
   }
 }
 
-pub struct* ReadRequest(N32);
+pub struct* ReadRequest(pub N32);
 
 pub mod ReadRequest {
   pub impl : Ext[ReadRequest] = Ext::struct_;
