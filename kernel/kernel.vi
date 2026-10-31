@@ -5,12 +5,12 @@ pub mod ipc;
 pub mod helpers;
 pub mod user;
 pub mod fs;
-mod tty;
+mod terminal;
 
-use process::Processes;
-use ipc::stream::{Reader, ReaderBackend, WriteRequest, WriteResponse, Writer, WriterBackend};
+use process::{Processes, stdio::StdoutTarget};
+use ipc::stream::{Reader, ReaderBackend, Writer, WriterBackend};
 use user::UserId;
-use tty::TTY;
+use terminal::tty::TTY;
 
 pub fn main(&io: &IO) {
   // setup
@@ -23,7 +23,8 @@ pub fn main(&io: &IO) {
 
   // connect shell stdout to tty
   let shell = processes.process(pid_shell).assume();
-  swap(&(*shell).stdout, &tty.get_output);
+  (*shell).stdout.target = StdoutTarget::TTY();
+  tty.output_source = Some(pid_shell);
 
   // start scheduler
   process::scheduler::run(&processes, &io, &tty);
@@ -32,5 +33,4 @@ pub fn main(&io: &IO) {
   while processes.try_drop() is Some(p) {
     processes = p;
   }
-  tty.end();
 }

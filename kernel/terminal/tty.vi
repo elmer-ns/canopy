@@ -1,0 +1,10 @@
+
+use process::ProcessId;
+
+pub struct* TTY(pub { input_target: Option[ProcessId], output_source: Option[ProcessId] });
+
+pub mod TTY {
+  pub fn new() -> TTY {
+    TTY({ input_target: None(), output_source: None() })
+  }
+}

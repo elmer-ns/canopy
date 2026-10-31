@@ -1,0 +1,16 @@
+
+pub struct Stdin(pub { backend: ReaderBackend[Char], source: StdinSource });
+
+pub enum* StdinSource {
+  None(),
+  Stdout(ProcessId),
+  TTY(),
+}
+
+pub struct Stdout(pub { backend: WriterBackend[Char], target: StdoutTarget });
+
+pub enum* StdoutTarget {
+  None(),
+  Stdin(ProcessId),
+  TTY(),
+}

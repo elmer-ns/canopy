@@ -2,20 +2,17 @@
 use lib::generational::GenList::{GenList, GenIndex};
 use user::UserId;
 use #root::{Ext, debug::error, util::erase};
+use stdio::{Stdin, StdinSource, Stdout, StdoutTarget};
 
 pub mod scheduler;
+pub mod stdio;
 
 pub enum ProcessState {
   Running(Task[ProcessOutput]),
   Finished(ProcessOutput),
 }
 
-pub struct Process(pub {
-  state: ProcessState,
-  user: UserId,
-  stdin: Option[ReaderBackend[Char]],
-  stdout: Option[WriterBackend[Char]],
-});
+pub struct Process(pub { state: ProcessState, user: UserId, stdin: Stdin, stdout: Stdout });
 pub struct* ProcessId(GenIndex);
 
 pub struct Processes(GenList[Process]);
@@ -36,8 +33,8 @@ pub mod Processes {
     let process = Process({
       state,
       user,
-      stdin: Some(stdin_backend),
-      stdout: Some(stdout_backend),
+      stdin: Stdin({ backend: stdin_backend, source: StdinSource::None() }),
+      stdout: Stdout({ target: StdoutTarget::None(), backend: stdout_backend }),
     });
 
     let index = self!.insert(process);
