@@ -7,17 +7,19 @@ use ipc::stream::{
   WriteResponse,
   WriterBackend,
 };
+use #root::{debug::error, util::erase};
 
-pub struct TTY(
-  { io: &IO, send_input: Option[ReaderBackend[Char]], get_output: Option[WriterBackend[Char]] }
-);
+pub struct TTY(pub {
+  send_input: Option[ReaderBackend[Char]],
+  get_output: Option[WriterBackend[Char]],
+});
 
 pub mod TTY {
-  pub fn new(io: &IO) -> TTY {
-    TTY({ io, send_input: None(), get_output: None() })
+  pub fn new() -> TTY {
+    TTY({ send_input: None(), get_output: None() })
   }
 
-  pub fn handle_io(&TTY({ io: &io, send_input, get_output }): &TTY) {
+  pub fn .update(&TTY({ send_input, get_output }): &TTY, &io: &IO) {
     if &get_output is &Some(get_output) {
       get_output.handle_requests(fn* (WriteRequest(data)) {
         io.print(String(data));
@@ -39,11 +41,9 @@ pub mod TTY {
     }
   }
 
-  pub fn end(self: TTY) ->
-    { send_input: Option[ReaderBackend[Char]], get_output: Option[WriterBackend[Char]] }
-  {
-    let TTY({ io: _, send_input, get_output }) = self;
-
-    { send_input, get_output }
+  pub fn .end(TTY({ send_input, get_output }): TTY) {
+    // TODO: Change this. Remove erase.
+    safe erase(send_input);
+    safe erase(get_output);
   }
 }

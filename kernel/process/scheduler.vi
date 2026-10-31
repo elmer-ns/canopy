@@ -1,9 +1,7 @@
 
-fn process_step(
-  &Process({ state, user: _, stdin: _, stdout }): &Process,
-  _processes: &Processes,
-  &io: &IO,
-) {
+use tty::TTY;
+
+fn process_step(&Process({ state, user: _, stdin: _, stdout }): &Process, _processes: &Processes) {
   //io.println("Hello, process!");
 
   state = match state {
@@ -15,24 +13,15 @@ fn process_step(
     }
     s { s }
   };
-
-  if &stdout is &Some(stdout) {
-    stdout.handle_requests(fn* (WriteRequest(list)) {
-      for char in list {
-        io.print_char(char);
-      }
-
-      WriteResponse::Complete()
-    });
-  };
 }
 
-pub fn run(&processes: &Processes, &io: &IO) {
+pub fn run(&processes: &Processes, &io: &IO, &tty: &TTY) {
   io.println("Hey, it's me, its verity!");
 
   while io.forever() {
     for process in processes!.iter_ref() {
-      process_step(process, &processes, &io);
+      process_step(process, &processes);
+      tty.update(&io);
     }
   }
 }

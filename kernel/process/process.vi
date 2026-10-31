@@ -10,14 +10,12 @@ pub enum ProcessState {
   Finished(ProcessOutput),
 }
 
-pub struct Process(
-  {
-    state: ProcessState,
-    user: UserId,
-    stdin: Option[ReaderBackend[Char]],
-    stdout: Option[WriterBackend[Char]],
-  }
-);
+pub struct Process(pub {
+  state: ProcessState,
+  user: UserId,
+  stdin: Option[ReaderBackend[Char]],
+  stdout: Option[WriterBackend[Char]],
+});
 pub struct* ProcessId(GenIndex);
 
 pub struct Processes(GenList[Process]);
@@ -45,6 +43,10 @@ pub mod Processes {
     let index = self!.insert(process);
 
     ProcessId(index)
+  }
+
+  pub fn .process(&self: &Processes, ProcessId(index): ProcessId) -> Option[&Process] {
+    self!.at(index)
   }
 
   pub fn .try_drop(Processes(array): Processes) -> Option[Processes] {

@@ -10,16 +10,27 @@ mod tty;
 use process::Processes;
 use ipc::stream::{Reader, ReaderBackend, WriteRequest, WriteResponse, Writer, WriterBackend};
 use user::UserId;
+use tty::TTY;
 
 pub fn main(&io: &IO) {
+  // setup
   let processes = Processes::new();
+  let tty = TTY::new();
 
+  // spawn shell process for testing
   let shell = helpers::shell();
-  let _pid_shell = processes.spawn(shell, UserId::root());
+  let pid_shell = processes.spawn(shell, UserId::root());
 
-  process::scheduler::run(&processes, &io);
+  // connect shell stdout to tty
+  let shell = processes.process(pid_shell).assume();
+  swap(&(*shell).stdout, &tty.get_output);
 
+  // start scheduler
+  process::scheduler::run(&processes, &io, &tty);
+
+  // placeholder cleanup mostly to satisfy compiler
   while processes.try_drop() is Some(p) {
     processes = p;
   }
+  tty.end();
 }
