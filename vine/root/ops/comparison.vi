@@ -1,5 +1,5 @@
 
-use derive::{Enum, Struct, Tuple, Variant};
+use derive::{Composite, Enum, Singleton, Struct, Variant};
 use ops::arithmetic::Neg;
 
 pub trait[T] Eq {
@@ -22,24 +22,36 @@ pub mod Eq {
     }
   }
 
-  pub impl unary[T; Eq[T]]: Eq[(T,)] {
-    fn eq(&(a: T,), &(b: T,)) -> Bool {
-      a == b
+  pub impl singleton[S, K, V; Singleton[S, K, V], Eq[V]]: Eq[S] {
+    fn eq(&a: &S, &b: &S) -> Bool {
+      let va = a as V;
+      let vb = b as V;
+      let result = va == vb;
+      a = va as S;
+      b = vb as S;
+
+      result
     }
 
-    fn ne(&(a: T,), &(b: T,)) -> Bool {
-      a != b
+    fn ne(&a: &S, &b: &S) -> Bool {
+      let va = a as V;
+      let vb = b as V;
+      let result = va != vb;
+      a = va as S;
+      b = vb as S;
+
+      result
     }
   }
 
-  pub impl tuple[T, I, R; Tuple[T, I, R], Eq[I], Eq[R]]: Eq[T] {
-    fn eq(&a: &T, &b: &T) -> Bool {
+  pub impl composite[C, K, I, R; Composite[C, K, I, R], Eq[I], Eq[R]]: Eq[C] {
+    fn eq(&a: &C, &b: &C) -> Bool {
       let &(ai, ar) = &a as &(I, R);
       let &(bi, br) = &b as &(I, R);
       ai == bi and ar == br
     }
 
-    fn ne(&a: &T, &b: &T) -> Bool {
+    fn ne(&a: &C, &b: &C) -> Bool {
       let &(ai, ar) = &a as &(I, R);
       let &(bi, br) = &b as &(I, R);
       ai != bi or ar != br
@@ -152,22 +164,28 @@ pub mod Ord {
     }
   }
 
-  pub impl unary[T; Ord[T]]: Ord[(T,)] {
-    fn cmp(&(a: T,), &(b: T,)) -> Ord {
-      Ord::cmp(&a, &b)
+  pub impl singleton[S, K, V; Singleton[S, K, V], Ord[V]]: Ord[S] {
+    fn cmp(&a: &S, &b: &S) -> Ord {
+      let va = a as V;
+      let vb = b as V;
+      let ord = Ord::cmp(&va, &vb);
+      a = va as S;
+      b = vb as S;
+
+      ord
     }
 
-    fn lt(&(a: T,), &(b: T,)) -> Bool {
-      a < b
+    fn lt(a: &S, b: &S) -> Bool {
+      Ord::lt_from_cmp(a, b)
     }
 
-    fn le(&(a: T,), &(b: T,)) -> Bool {
-      a <= b
+    fn le(a: &S, b: &S) -> Bool {
+      Ord::le_from_cmp(a, b)
     }
   }
 
-  pub impl tuple[T, I, R; Tuple[T, I, R], Ord[I], Ord[R]]: Ord[T] {
-    fn cmp(&a: &T, &b: &T) -> Ord {
+  pub impl composite[C, K, I, R; Composite[C, K, I, R], Ord[I], Ord[R]]: Ord[C] {
+    fn cmp(&a: &C, &b: &C) -> Ord {
       let &(ai, ar) = &a as &(I, R);
       let &(bi, br) = &b as &(I, R);
       match ai.cmp(&bi) {
@@ -177,11 +195,11 @@ pub mod Ord {
       }
     }
 
-    fn lt(a: &T, b: &T) -> Bool {
+    fn lt(a: &C, b: &C) -> Bool {
       Ord::lt_from_cmp(a, b)
     }
 
-    fn le(a: &T, b: &T) -> Bool {
+    fn le(a: &C, b: &C) -> Bool {
       Ord::le_from_cmp(a, b)
     }
   }
