@@ -3,6 +3,7 @@ use #root::data::{data, Array};
 
 pub struct* GenArray[T]({ slots: Array[Slot[T]], free: List[N32], len: N32 });
 
+#[impl(Eq, Ord, Show)]
 pub struct* GenIndex({ index: N32, generation: N32 });
 
 pub mod GenArray {

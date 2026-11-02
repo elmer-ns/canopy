@@ -1,2 +1,56 @@
 
+use ipc::stream::{stream, ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
+use lib::generational::GenArray::{GenArray, GenIndex};
+use #root::{debug::error, util::erase};
+
 pub mod tty;
+
+pub struct Terminal(pub { input: TerminalInput, output: TerminalOutput });
+
+pub struct TerminalInput({ buffer: List[Char] });
+
+impl : stream::Node[TerminalInput, Char] {
+  fn pull[P*; fn P(ReadRequest) -> ReadResponse[Char]](
+    &self: &TerminalInput,
+    ReadRequest(n): ReadRequest,
+    pull: P,
+  ) -> ReadResponse[Char] {
+    debug::error("todo")
+  }
+  fn push[P*; fn P(WriteRequest[Char]) -> WriteResponse[Char]](
+    &self: &TerminalInput,
+    WriteRequest(data): WriteRequest[Char],
+    push: P,
+  ) -> WriteResponse[Char] {
+    debug::error("todo")
+  }
+}
+
+pub struct TerminalOutput({ buffer: List[Char] });
+
+#[impl(Eq, Ord, Show)]
+pub struct* TerminalId(GenIndex);
+
+pub struct Terminals(GenArray[Terminal]);
+
+pub mod Terminals {
+  pub fn new() -> Terminals {
+    Terminals(GenArray::new())
+  }
+
+  pub fn terminal(&self: &Terminals, TerminalId(index): TerminalId) -> Option[&Terminal] {
+    self!.at(index)
+  }
+
+  pub fn .try_drop(Terminals(array): Terminals) -> Option[Terminals] {
+    if array.len() == 0 {
+      array.for_each(fn* (value) {
+        error("Terminals::try_drop is erasing a potentially non-linear value");
+        safe erase(value)
+      })
+      None()
+    } else {
+      Some(Terminals(array))
+    }
+  }
+}

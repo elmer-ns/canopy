@@ -2,17 +2,23 @@
 use lib::generational::GenList::{GenList, GenIndex};
 use user::UserId;
 use #root::{Ext, debug::error, util::erase};
-use stdio::{Stdin, StdinSource, Stdout, StdoutTarget};
+use ipc::stream::{Source, Target};
 
 pub mod scheduler;
-pub mod stdio;
 
 pub enum ProcessState {
   Running(Task[ProcessOutput]),
   Finished(ProcessOutput),
 }
 
-pub struct Process(pub { state: ProcessState, user: UserId, stdin: Stdin, stdout: Stdout });
+pub struct Process(pub {
+  state: ProcessState,
+  user: UserId,
+  stdin: ReaderBackend[Char],
+  stdout: WriterBackend[Char],
+});
+
+#[impl(Ord, Eq, Show)]
 pub struct* ProcessId(GenIndex);
 
 pub struct Processes(GenList[Process]);
@@ -30,12 +36,7 @@ pub mod Processes {
 
     let state = ProcessState::Running(spawn_task[ProcessInput, ProcessOutput](graft, input));
 
-    let process = Process({
-      state,
-      user,
-      stdin: Stdin({ backend: stdin_backend, source: StdinSource::None() }),
-      stdout: Stdout({ target: StdoutTarget::None(), backend: stdout_backend }),
-    });
+    let process = Process({ state, user, stdin: stdin_backend, stdout: stdout_backend });
 
     let index = self!.insert(process);
 

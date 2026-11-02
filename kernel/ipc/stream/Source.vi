@@ -1,0 +1,9 @@
+
+#[impl(Eq, Ord, Show)]
+pub enum* Source {
+  None(),
+  Stdout(ProcessId),
+  TerminalInput(TerminalId),
+  TerminalOutput(TerminalId),
+  IO(),
+}

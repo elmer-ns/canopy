@@ -1,5 +1,12 @@
 
 use #root::{Ext::{Ext, Unknown}, data::Iterator, util::transmute};
+use terminal::TerminalId;
+use process::ProcessId;
+
+pub mod Node;
+pub mod Connections;
+pub mod Source;
+pub mod Target;
 
 pub struct Reader[T]({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse[T]] });
 
@@ -11,7 +18,7 @@ pub mod Reader {
     let (s_res, r_res) = channel[ReadResponse[T]]();
 
     let reader = Reader({ requests: s_req, responses: r_res });
-    let backend = ReaderBackend({ requests: r_req, responses: s_res });
+    let backend = ReaderBackend({ requests: r_req, responses: s_res, buffer: [], end: false });
 
     (reader, backend)
   }
@@ -81,21 +88,26 @@ pub mod ReadResponse {
 }
 
 pub struct ReaderBackend[T](
-  { requests: Receiver[ReadRequest], responses: Sender[ReadResponse[T]] }
+  {
+    requests: Receiver[ReadRequest],
+    responses: Sender[ReadResponse[T]],
+    buffer: List[T],
+    end: Bool,
+  }
 );
 
 pub mod ReaderBackend {
   pub fn .drop_reader[T; Ext[T]](self: ReaderBackend[T], reader: Reader[T]) ->
     (List[ReadRequest], List[ReadResponse[T]])
   {
-    let ReaderBackend({ requests: r_req, responses: s_res }) = self;
+    let ReaderBackend({ requests: r_req, responses: s_res, buffer, end }) = self;
     let Reader({ requests: s_req, responses: r_res }) = reader;
 
     let _ = s_res;
     let _ = s_req;
 
     let rem_req = [];
-    let rem_res = [];
+    let rem_res = [ReadResponse::Data(buffer)];
 
     while r_req.recv() is Some(req) {
       rem_req.push_back(req);
@@ -118,10 +130,44 @@ pub mod ReaderBackend {
     T, F*;
     Ext[T], fn F(ReadRequest) -> ReadResponse[T]
   ](&self: &ReaderBackend[T], f: F) {
-    while self.requests.recv() is Some(request) {
-      let response = f(request);
+    while self.requests.recv() is Some(ReadRequest(n)) {
+      if self.end {
+        self.responses.send(ReadResponse::End());
+      }
 
-      self.responses.send(response);
+      let remaining = n - self.buffer.len();
+
+      if remaining > 0 {
+        let response = f(ReadRequest(remaining));
+
+        match response {
+          ReadResponse::Data(data) {
+            for value in data {
+              self.buffer.push_back(value);
+            }
+          }
+          ReadResponse::End() {
+            self.end = true;
+            if self.buffer.len() == 0 {
+              self.responses.send(ReadResponse::End());
+            }
+          }
+          ReadResponse::Err() {
+            self.responses.send(ReadResponse::Err());
+            continue;
+          }
+        }
+      }
+
+      let data = if self.buffer.len() > n {
+        let (a, b) = self.buffer.split_at(n);
+        self.buffer = b;
+        a
+      } else {
+        replace(&self.buffer, [])
+      };
+
+      self.responses.send(ReadResponse::Data(data));
     }
   }
 }

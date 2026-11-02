@@ -7,15 +7,18 @@ pub mod user;
 pub mod fs;
 mod terminal;
 
-use process::{Processes, stdio::StdoutTarget};
-use ipc::stream::{Reader, ReaderBackend, Writer, WriterBackend};
+use process::Processes;
+use ipc::stream::{Connections, Reader, ReaderBackend, Target, Writer, WriterBackend};
 use user::UserId;
-use terminal::tty::TTY;
+use terminal::Terminals;
+
+pub struct Kernel({ processes: Processes, io: IO, terminals: Terminals, connections: Connections });
 
 pub fn main(&io: &IO) {
   // setup
   let processes = Processes::new();
-  let tty = TTY::new();
+  let connections = Connections::new();
+  let terminals = Terminals::new();
 
   // spawn shell process for testing
   let shell = helpers::shell();
@@ -23,14 +26,21 @@ pub fn main(&io: &IO) {
 
   // connect shell stdout to tty
   let shell = processes.process(pid_shell).assume();
-  (*shell).stdout.target = StdoutTarget::TTY();
-  tty.output_source = Some(pid_shell);
+
+  // setup kernel struct
+  let kernel = Kernel({ processes, io, terminals, connections });
 
   // start scheduler
-  process::scheduler::run(&processes, &io, &tty);
+  process::scheduler::run(&kernel);
+
+  let Kernel({ processes, io: io_, terminals, connections }) = kernel;
+  io = io_;
 
   // placeholder cleanup mostly to satisfy compiler
   while processes.try_drop() is Some(p) {
     processes = p;
+  }
+  while terminals.try_drop() is Some(t) {
+    terminals = t;
   }
 }

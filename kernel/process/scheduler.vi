@@ -1,13 +1,77 @@
 
 use terminal::tty::TTY;
-use ipc::stream::{ReadRequest, ReadResponse, WriteRequest, WriteResponse};
+use ipc::stream::{ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
 
-fn process_step(
-  &Process({ state, user: _, stdin: _, stdout: _ }): &Process,
-  _processes: &Processes,
-) {
-  //io.println("Hello, process!");
+fn process_step(&Process({ state, user: _, stdin, stdout }): &Process, _processes: &Processes) {
+  //   state = match state {
+  //     ProcessState::Running(task) {
+  //       match task.poll(1) {
+  //         TaskPoll::Done(output) { ProcessState::Finished(output) }
+  //         TaskPoll::Remaining(task) { ProcessState::Running(task) }
+  //       }
+  //     }
+  //     s { s }
+  //   };
+  //
+  //   stdin.backend.handle_requests(fn* (request) { read(request) });
+  //   stdout.backend.handle_requests(fn* (request) { write(request) })
+}
 
+// TODO: Remove assumes
+// fn update_tty(&TTY({ input_target, output_source }): &TTY, &processes: &Processes, &io: &IO) {
+//   if input_target is Some(id) {
+//     let input_process = processes.process(id).assume();
+//     let stdin = &(*input_process).stdin;
+//     if (*stdin).source is StdinSource::TTY() {
+//       (*stdin).backend.handle_requests(fn* (ReadRequest(n)) {
+//         let data = [];
+//
+//         while n > 0 and io.read_char() is Some(char) {
+//           data.push_back(char)
+//           n -= 1;
+//         }
+//
+//         ReadResponse::Data(data)
+//       });
+//     }
+//   }
+//
+//   if output_source is Some(id) {
+//     let output_process = processes.process(id).assume();
+//     let stdout = &(*output_process).stdout;
+//     if (*stdout).target is StdoutTarget::TTY() {
+//       (*stdout).backend.handle_requests(fn* (WriteRequest(data)) {
+//         io.print(String(data));
+//         WriteResponse::Complete()
+//       });
+//     }
+//   }
+//
+//   //   if &get_output is &Some(get_output) {
+//   //     get_output.handle_requests(fn* (WriteRequest(data)) {
+//   //       io.print(String(data));
+//   //       WriteResponse::Complete()
+//   //     });
+//   //   }
+//   //
+//   //   if &send_input is &Some(send_input) {
+//   //     send_input.handle_requests(fn* (ReadRequest(n)) {
+//   //       let data = [];
+//   //
+//   //       while n > 0 and io.read_char() is Some(char) {
+//   //         data.push_back(char)
+//   //         n -= 1;
+//   //       }
+//   //
+//   //       ReadResponse::Data(data)
+//   //     });
+//   //   }
+// }
+
+fn read[D](r: ReadRequest, &kernel: &Kernel) -> ReadResponse[D] {}
+fn write[D](r: WriteRequest[D], &kernel: &Kernel) -> WriteResponse[D] {}
+
+fn update(&Process({ state, user: _, stdin, stdout }): &Process, &kernel: &Kernel) {
   state = match state {
     ProcessState::Running(task) {
       match task.poll(1) {
@@ -17,66 +81,17 @@ fn process_step(
     }
     s { s }
   };
+
+  stdin.handle_requests(fn* (request) { read(request, &kernel) });
+  stdout.handle_requests(fn* (request) { write(request, &kernel) })
 }
 
-// TODO: Remove assumes
-fn update_tty(&TTY({ input_target, output_source }): &TTY, &processes: &Processes, &io: &IO) {
-  if input_target is Some(id) {
-    let input_process = processes.process(id).assume();
-    let stdin = &(*input_process).stdin;
-    if (*stdin).source is StdinSource::TTY() {
-      (*stdin).backend.handle_requests(fn* (ReadRequest(n)) {
-        let data = [];
+pub fn run(&kernel: &Kernel) {
+  kernel.io.println("Hey, it's me, its verity!");
 
-        while n > 0 and io.read_char() is Some(char) {
-          data.push_back(char)
-          n -= 1;
-        }
-
-        ReadResponse::Data(data)
-      });
-    }
-  }
-
-  if output_source is Some(id) {
-    let output_process = processes.process(id).assume();
-    let stdout = &(*output_process).stdout;
-    if (*stdout).target is StdoutTarget::TTY() {
-      (*stdout).backend.handle_requests(fn* (WriteRequest(data)) {
-        io.print(String(data));
-        WriteResponse::Complete()
-      });
-    }
-  }
-
-  //   if &get_output is &Some(get_output) {
-  //     get_output.handle_requests(fn* (WriteRequest(data)) {
-  //       io.print(String(data));
-  //       WriteResponse::Complete()
-  //     });
-  //   }
-  //
-  //   if &send_input is &Some(send_input) {
-  //     send_input.handle_requests(fn* (ReadRequest(n)) {
-  //       let data = [];
-  //
-  //       while n > 0 and io.read_char() is Some(char) {
-  //         data.push_back(char)
-  //         n -= 1;
-  //       }
-  //
-  //       ReadResponse::Data(data)
-  //     });
-  //   }
-}
-
-pub fn run(&processes: &Processes, &io: &IO, &tty: &TTY) {
-  io.println("Hey, it's me, its verity!");
-
-  while io.forever() {
-    for process in processes!.iter_ref() {
-      process_step(process, &processes);
-      update_tty(&tty, &processes, &io);
+  while kernel.io.forever() {
+    for process in kernel.processes!.iter_ref() {
+      update(process, &kernel);
     }
   }
 }

@@ -3,7 +3,10 @@ use #root::data::{data, Iterator::Iterate};
 
 pub struct* GenList[T]({ slots: List[Slot[T]], free: List[N32], len: N32 });
 
+#[impl(Eq, Ord, Show)]
 pub struct* GenIndex({ index: N32, generation: N32 });
+
+//impl : Eq[GenIndex] = #root::ops::comparison::Eq::struct_;
 
 pub mod GenList {
   pub fn new[T]() -> GenList[T] {

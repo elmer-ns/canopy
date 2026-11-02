@@ -1,0 +1,35 @@
+
+use #root::data::{Array, Map};
+use lib::generational::GenArray::{GenArray, GenIndex};
+
+pub struct* Connections({ targets: Map[Source, Target], sources: Map[Target, Source] });
+
+pub mod Connections {
+  pub fn new() -> Connections {
+    Connections({ targets: Map::empty, sources: Map::empty })
+  }
+
+  pub fn .connect(&self: &Connections, source: Source, target: Target) {
+    self.targets.insert(source, target);
+    self.sources.insert(target, source);
+  }
+
+  pub fn .disconnect_source(&self: &Connections, source: Source) {
+    let target = self.targets.get(&source).assume();
+    self.sources.remove(&target).assume();
+    self.targets.remove(&source).assume();
+  }
+  pub fn .disconnect_target(&self: &Connections, target: Target) {
+    let source = self.sources.get(&target).assume();
+    self.targets.remove(&source).assume();
+    self.sources.remove(&target).assume();
+  }
+
+  pub fn .target(&self: &Connections, source: &Source) -> Option[Target] {
+    self.targets.get(source)
+  }
+
+  pub fn .source(&self: &Connections, target: &Target) -> Option[Source] {
+    self.sources.get(target)
+  }
+}

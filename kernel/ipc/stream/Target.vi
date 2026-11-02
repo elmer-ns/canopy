@@ -1,0 +1,9 @@
+
+#[impl(Eq, Ord, Show)]
+pub enum* Target {
+  None(),
+  Stdin(ProcessId),
+  TerminalInput(TerminalId),
+  TerminalOutput(TerminalId),
+  IO(),
+}
