@@ -160,8 +160,15 @@ pub mod ReaderBackend {
       }
 
       let data = if self.buffer.len() > n {
-        let (a, b) = self.buffer.split_at(n);
-        self.buffer = b;
+        let buf = replace(&self.buffer, []);
+
+        let (a, b) = buf.split_at(n);
+        let buf = replace(&self.buffer, b);
+
+        for v in buf {
+          self.buffer.push_back(v);
+        } 
+
         a
       } else {
         replace(&self.buffer, [])

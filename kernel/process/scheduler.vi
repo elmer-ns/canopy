@@ -1,6 +1,7 @@
 
 use terminal::tty::TTY;
 use ipc::stream::{ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
+use #root::{util::transmute, debug::log};
 
 fn process_step(&Process({ state, user: _, stdin, stdout }): &Process, _processes: &Processes) {
   //   state = match state {
@@ -68,10 +69,60 @@ fn process_step(&Process({ state, user: _, stdin, stdout }): &Process, _processe
 //   //   }
 // }
 
-fn read[D](r: ReadRequest, &kernel: &Kernel) -> ReadResponse[D] {}
-fn write[D](r: WriteRequest[D], &kernel: &Kernel) -> WriteResponse[D] {}
+fn read[D](r: ReadRequest, target: Target, &kernel: &Kernel) -> ReadResponse[D] {
+  if kernel.connections.source(&target) is Some(source) {
+    match source {
+      Source::None() {
+        ReadResponse::Data([])
+      }
+      Source::Stdout(pid) {
+        // Stdout is a writer and will actively push data when writing
+        ReadResponse::Data([])
+      }
+      Source::TerminalInput(tid) {
+        error("todo");
+        ReadResponse::Err()
+      }
+      Source::TerminalOutput(tid) {
+        error("todo");
+        ReadResponse::Err()
+      }
+      Source::IO() {
+        error("todo");
+        ReadResponse::Err()
+      }
+    }
+  } else {
+    ReadResponse::Err()
+  }
+}
+fn write[D](r: WriteRequest[D], source: Source, &kernel: &Kernel) -> WriteResponse[D] {
+  if kernel.connections.target(&source) is Some(target) {
+    match target {
+      Target::None() {
+        let WriteRequest(data) = r;
+        WriteResponse::Incomplete(data)
+      }
+      Target::IO() {
+        let WriteRequest(data) = r;
+        let data = safe transmute[List[D], List[Char]](data);
+        let str = String(data);
 
-fn update(&Process({ state, user: _, stdin, stdout }): &Process, &kernel: &Kernel) {
+        kernel.io.print(str);
+        WriteResponse::Complete()
+      }
+      _ {
+        let WriteRequest(data) = r;
+        WriteResponse::Incomplete(data)
+      }
+    }
+  } else {
+    let WriteRequest(data) = r;
+    WriteResponse::Incomplete(data)
+  }
+}
+
+fn update(&Process({ state, user: _, stdin, stdout }): &Process, pid: ProcessId, &kernel: &Kernel) {
   state = match state {
     ProcessState::Running(task) {
       match task.poll(1) {
@@ -82,16 +133,16 @@ fn update(&Process({ state, user: _, stdin, stdout }): &Process, &kernel: &Kerne
     s { s }
   };
 
-  stdin.handle_requests(fn* (request) { read(request, &kernel) });
-  stdout.handle_requests(fn* (request) { write(request, &kernel) })
+  stdin.handle_requests(fn* (request) { read(request, Target::Stdin(pid), &kernel) });
+  stdout.handle_requests(fn* (request) { write(request, Source::Stdout(pid), &kernel) })
 }
 
 pub fn run(&kernel: &Kernel) {
-  kernel.io.println("Hey, it's me, its verity!");
+  log("Running scheduler");
 
   while kernel.io.forever() {
-    for process in kernel.processes!.iter_ref() {
-      update(process, &kernel);
+    for (process, index) in kernel.processes!.iter_ref() {
+      update(process, ProcessId(index), &kernel);
     }
   }
 }

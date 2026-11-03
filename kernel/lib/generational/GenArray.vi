@@ -107,6 +107,28 @@ pub impl iter[T]: data::Iterator::Iterate[GenArray[T], Iter[T], T] {
   fn iter(self: GenArray[T]) -> Iter[T] {
     let GenArray({ slots, free: _, len: _ }) = self;
 
-    Iter((slots as List).iter())
+    Iter((slots as List).iter(), 0)
+  }
+}
+
+pub struct* Iter[T](List::Iter[Slot[T]], N32);
+
+pub mod Iter {
+  pub impl [T]: data::Iterator[Iter[T], (T, GenIndex)] {
+    fn advance(Iter[T](iter, index)) -> Option[((T, GenIndex), Iter[T])] {
+      loop {
+        break if iter.advance() is Some((Slot({ generation, value }), new)) {
+          iter = new;
+          if value is Some(value) {
+            Some(((value, GenIndex({ index, generation })), Iter(iter, index + 1)))
+          } else {
+            index += 1;
+            continue;
+          }
+        } else {
+          None()
+        };
+      }
+    }
   }
 }

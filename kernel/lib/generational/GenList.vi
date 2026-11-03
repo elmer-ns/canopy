@@ -109,7 +109,7 @@ pub impl iter[T]: data::Iterator::Iterate[GenList[T], Iter[T], T] {
   fn iter(self: GenList[T]) -> Iter[T] {
     let GenList({ slots, free: _, len: _ }) = self;
 
-    Iter(slots.iter())
+    Iter(slots.iter(), 0)
   }
 }
 
@@ -117,6 +117,50 @@ pub impl iter_ref[T]: data::Iterator::Iterate[&GenList[T], IterRef[T], &T] {
   fn iter(self: &GenList[T]) -> IterRef[T] {
     let &GenList({ slots, free: _, len: _ }) = self;
 
-    IterRef(Iterate::iter(&slots))
+    IterRef(Iterate::iter(&slots), 0)
+  }
+}
+
+pub struct* Iter[T](List::Iter[Slot[T]], N32);
+
+pub mod Iter {
+  pub impl [T]: data::Iterator[Iter[T], (T, GenIndex)] {
+    fn advance(Iter[T](iter, index)) -> Option[((T, GenIndex), Iter[T])] {
+      loop {
+        break if iter.advance() is Some((Slot({ generation, value }), new)) {
+          iter = new;
+          if value is Some(value) {
+            Some(((value, GenIndex({ index, generation })), Iter(iter, index + 1)))
+          } else {
+            index += 1;
+            continue;
+          }
+        } else {
+          None()
+        };
+      }
+    }
+  }
+}
+
+pub struct* IterRef[T](List::IterRef[Slot[T]], N32);
+
+pub mod IterRef {
+  pub impl [T]: data::Iterator[IterRef[T], (&T, GenIndex)] {
+    fn advance(IterRef[T](iter_ref, index)) -> Option[((&T, GenIndex), IterRef[T])] {
+      loop {
+        break if iter_ref.advance() is Some((&Slot({ generation, value }), new)) {
+          iter_ref = new;
+          if value.as_ref() is Some(value) {
+            Some(((value, GenIndex({ index, generation })), IterRef(iter_ref, index + 1)))
+          } else {
+            index += 1;
+            continue;
+          }
+        } else {
+          None()
+        };
+      }
+    }
   }
 }

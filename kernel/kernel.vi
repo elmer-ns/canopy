@@ -8,7 +8,7 @@ pub mod fs;
 mod terminal;
 
 use process::Processes;
-use ipc::stream::{Connections, Reader, ReaderBackend, Target, Writer, WriterBackend};
+use ipc::stream::{Connections, Reader, ReaderBackend, Source, Target, Writer, WriterBackend};
 use user::UserId;
 use terminal::Terminals;
 
@@ -25,7 +25,7 @@ pub fn main(&io: &IO) {
   let pid_shell = processes.spawn(shell, UserId::root());
 
   // connect shell stdout to tty
-  let shell = processes.process(pid_shell).assume();
+  connections.connect(Source::Stdout(pid_shell), Target::IO());
 
   // setup kernel struct
   let kernel = Kernel({ processes, io, terminals, connections });
