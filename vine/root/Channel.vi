@@ -51,6 +51,10 @@ pub mod Sender {
     safe $ivy { ${sender} = vi:ext#2[ivm:channel:send](${value as Ext} ${~sender}) };
   }
 
+  pub fn .forever[T](&sender: &Sender[T]) -> Bool {
+    safe $ivy { ${sender} = vi:ext#1[vi:channel:sender:ready](^ ${~sender}) }
+  }
+
   pub fn .id[T](&sender: &Sender[T]) -> ChannelId {
     safe $ivy { ${sender} = vi:ext#2[ivm:channel:sender:id](${~sender} ^) }
   }
@@ -62,8 +66,6 @@ pub mod Receiver {
   pub impl [T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
 
   pub fn .recv[T; Ext[T]](&receiver: &Receiver[T]) -> Option[T] {
-    //debug::log("recv");
-
     let result: Ext[Result[Ext[T], ()]] = safe $ivy {
       ${receiver} = vi:ext#1[ivm:channel:recv](^ ${~receiver})
     };
@@ -75,9 +77,13 @@ pub mod Receiver {
     }
   }
 
-  pub fn .try_drop[T; Ext[T]](self: Receiver[T]) -> Option[Receiver[T]] {
+  pub fn .forever[T](&receiver: &Receiver[T]) -> Bool {
+    safe $ivy { ${receiver} = vi:ext#1[vi:channel:receiver:ready](^ ${~receiver}) }
+  }
+
+  pub fn .try_drop[T; Ext[T]](receiver: Receiver[T]) -> Option[Receiver[T]] {
     let dropped: Ext[Result[(), Receiver[T]]] = safe $ivy {
-      ${self} = vi:ext#1[ivm:channel:receiver:drop](^)
+      ${receiver} = vi:ext#1[ivm:channel:receiver:drop](^)
     };
 
     match dropped as Result[(), Receiver[T]] {

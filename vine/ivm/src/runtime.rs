@@ -24,7 +24,7 @@ mod interact;
 use ivy::name::Table;
 
 use crate::{
-  host::Host,
+  host::{Host, ext::io::TermConfigGuard},
   runtime::{
     allocator::Allocator,
     channel::Channels,
@@ -78,6 +78,8 @@ impl<'ivm> Default for PairQueue<'ivm> {
 }
 
 pub struct Runtime<'ivm, 'ext> {
+  _term_config_guard: TermConfigGuard,
+
   /// Execution statistics of this runtime.
   pub stats: Stats,
 
@@ -145,6 +147,7 @@ struct TaskExeState {
 impl<'ivm, 'ext> Runtime<'ivm, 'ext> {
   pub(crate) fn new(alloc: Allocator<'ivm>, extrinsics: &'ext Extrinsics<'ivm>) -> Self {
     Self {
+      _term_config_guard: TermConfigGuard::new().unwrap(),
       alloc,
       extrinsics,
       alloc_pool: Vec::new(),

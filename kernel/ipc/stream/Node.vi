@@ -1,11 +1,11 @@
 
-pub trait[] Node[N, D] {
+pub trait[T] Node {
   fn .pull[
     P*;
-    fn P(ReadRequest) -> ReadResponse[D]
-  ](self: &N, r: ReadRequest, pull: P) -> ReadResponse[D];
+    fn P(ReadRequest) -> ReadResponse
+  ](self: &T, r: ReadRequest, pull: P) -> ReadResponse;
   fn .push[
     P*;
-    fn P(WriteRequest[D]) -> WriteResponse[D]
-  ](self: &N, r: WriteRequest[D], push: P) -> WriteResponse[D];
+    fn P(WriteRequest) -> WriteResponse
+  ](self: &T, r: WriteRequest, push: P) -> WriteResponse;
 }

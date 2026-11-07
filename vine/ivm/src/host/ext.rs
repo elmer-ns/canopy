@@ -9,6 +9,7 @@ use ivy::name::{NameId, Table};
 use vine_util::register::{Register, Registry};
 
 pub mod common;
+pub mod io;
 
 use crate::{
   host::{

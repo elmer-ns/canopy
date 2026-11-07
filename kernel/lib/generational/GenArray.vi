@@ -6,6 +6,16 @@ pub struct* GenArray[T]({ slots: Array[Slot[T]], free: List[N32], len: N32 });
 #[impl(Eq, Ord, Show)]
 pub struct* GenIndex({ index: N32, generation: N32 });
 
+pub mod GenIndex {
+  pub fn .index(&self: &GenIndex) -> N32 {
+    self.index
+  }
+
+  pub fn .generation(&self: &GenIndex) -> N32 {
+    self.generation
+  }
+}
+
 pub mod GenArray {
   pub fn new[T]() -> GenArray[T] {
     GenArray({ slots: Array::empty, free: List::empty, len: 0 })

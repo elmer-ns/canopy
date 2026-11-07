@@ -1,5 +1,5 @@
 
-use #root::{Ext::{Ext, Unknown}, data::Iterator, util::transmute};
+use #root::{Ext::{Ext, Unknown}, data::Iterator, debug::error, ops::Cast, util::transmute};
 use terminal::TerminalId;
 use process::ProcessId;
 
@@ -8,14 +8,14 @@ pub mod Connections;
 pub mod Source;
 pub mod Target;
 
-pub struct Reader[T]({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse[T]] });
+pub struct Reader({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse] });
 
 pub mod Reader {
-  pub impl [T; Ext[T]]: Ext[Reader[T]] = Ext::struct_;
+  pub impl : Ext[Reader] = Ext::struct_;
 
-  pub fn new[T; Ext[T]]() -> (Reader[T], ReaderBackend[T]) {
+  pub fn new() -> (Reader, ReaderBackend) {
     let (s_req, r_req) = channel[ReadRequest]();
-    let (s_res, r_res) = channel[ReadResponse[T]]();
+    let (s_res, r_res) = channel[ReadResponse]();
 
     let reader = Reader({ requests: s_req, responses: r_res });
     let backend = ReaderBackend({ requests: r_req, responses: s_res, buffer: [], end: false });
@@ -23,7 +23,7 @@ pub mod Reader {
     (reader, backend)
   }
 
-  pub fn .read[T; Ext[T]](&self: &Reader[T], count: N32) -> ReadResponse[T] {
+  pub fn .read(&self: &Reader, count: N32) -> ReadResponse {
     self.requests.send(ReadRequest(count));
 
     let response = loop {
@@ -36,39 +36,45 @@ pub mod Reader {
 
     response
   }
+
+  pub fn .forever(&self: &Reader) -> Bool {
+    self.requests.forever()
+  }
 }
 
+#[impl(Show)]
 pub struct* ReadRequest(pub N32);
 
 pub mod ReadRequest {
   pub impl : Ext[ReadRequest] = Ext::struct_;
 }
 
-pub enum* ReadResponse[T] {
-  Data(List[T]),
+#[impl(Show)]
+pub enum* ReadResponse {
+  Data(List[N32]),
   End(),
   Err(),
 }
 
 pub mod ReadResponse {
-  pub impl [T; Ext[T]]: Ext[ReadResponse[T]] {
-    fn encode(response: ReadResponse[T]) -> Ext[ReadResponse[T]] {
+  pub impl : Ext[ReadResponse] {
+    fn encode(response: ReadResponse) -> Ext[ReadResponse] {
       match response {
         ReadResponse::Data(data) {
-          safe transmute[Ext[(N32, List[T])], Ext[ReadResponse[T]]]((0, data) as Ext)
+          safe transmute[Ext[(N32, List[N32])], Ext[ReadResponse]]((0, data) as Ext)
         }
-        ReadResponse::End() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((1, ()) as Ext) }
-        ReadResponse::Err() { safe transmute[Ext[(N32, ())], Ext[ReadResponse[T]]]((2, ()) as Ext) }
+        ReadResponse::End() { safe transmute[Ext[(N32, ())], Ext[ReadResponse]]((1, ()) as Ext) }
+        ReadResponse::Err() { safe transmute[Ext[(N32, ())], Ext[ReadResponse]]((2, ()) as Ext) }
       }
     }
 
-    fn decode(response: Ext[ReadResponse[T]]) -> ReadResponse[T] {
-      let tuple = safe transmute[Ext[ReadResponse[T]], Ext[(N32, Ext[Unknown])]](response);
+    fn decode(response: Ext[ReadResponse]) -> ReadResponse {
+      let tuple = safe transmute[Ext[ReadResponse], Ext[(N32, Ext[Unknown])]](response);
       let (code, value) = tuple as (N32, Ext[Unknown]);
 
       when {
         code == 0 {
-          ReadResponse::Data(safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T])
+          ReadResponse::Data(safe transmute[Ext[Unknown], Ext[List[N32]]](value) as List[N32])
         }
         code == 1 {
           let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();
@@ -87,20 +93,15 @@ pub mod ReadResponse {
   }
 }
 
-pub struct ReaderBackend[T](
-  {
-    requests: Receiver[ReadRequest],
-    responses: Sender[ReadResponse[T]],
-    buffer: List[T],
-    end: Bool,
-  }
+pub struct ReaderBackend(
+  { requests: Receiver[ReadRequest], responses: Sender[ReadResponse], buffer: List[N32], end: Bool }
 );
 
 pub mod ReaderBackend {
-  pub fn .drop_reader[T; Ext[T]](self: ReaderBackend[T], reader: Reader[T]) ->
-    (List[ReadRequest], List[ReadResponse[T]])
+  pub fn .drop_reader(self: ReaderBackend, reader: Reader) ->
+    (List[ReadRequest], List[ReadResponse])
   {
-    let ReaderBackend({ requests: r_req, responses: s_res, buffer, end }) = self;
+    let ReaderBackend({ requests: r_req, responses: s_res, buffer, end: _ }) = self;
     let Reader({ requests: s_req, responses: r_res }) = reader;
 
     let _ = s_res;
@@ -126,13 +127,17 @@ pub mod ReaderBackend {
     (rem_req, rem_res)
   }
 
-  pub fn .handle_requests[
-    T, F*;
-    Ext[T], fn F(ReadRequest) -> ReadResponse[T]
-  ](&self: &ReaderBackend[T], f: F) {
+  pub fn .write_buffer[I; Iterator[I, N32]](&self: &ReaderBackend, data: I) {
+    for value in data {
+      self.buffer.push_back(value);
+    }
+  }
+
+  pub fn .handle_requests[F*; fn F(ReadRequest) -> ReadResponse](&self: &ReaderBackend, f: F) {
     while self.requests.recv() is Some(ReadRequest(n)) {
       if self.end {
         self.responses.send(ReadResponse::End());
+        continue;
       }
 
       let remaining = n - self.buffer.len();
@@ -150,6 +155,7 @@ pub mod ReaderBackend {
             self.end = true;
             if self.buffer.len() == 0 {
               self.responses.send(ReadResponse::End());
+              continue;
             }
           }
           ReadResponse::Err() {
@@ -165,9 +171,9 @@ pub mod ReaderBackend {
         let (a, b) = buf.split_at(n);
         let buf = replace(&self.buffer, b);
 
-        for v in buf {
-          self.buffer.push_back(v);
-        } 
+        if buf.len() != 0 {
+          error("")
+        }
 
         a
       } else {
@@ -179,14 +185,14 @@ pub mod ReaderBackend {
   }
 }
 
-pub struct Writer[T]({ requests: Sender[WriteRequest[T]], responses: Receiver[WriteResponse[T]] });
+pub struct Writer({ requests: Sender[WriteRequest], responses: Receiver[WriteResponse] });
 
 pub mod Writer {
-  pub impl [T; Ext[T]]: Ext[Writer[T]] = Ext::struct_;
+  pub impl : Ext[Writer] = Ext::struct_;
 
-  pub fn new[T; Ext[T]]() -> (Writer[T], WriterBackend[T]) {
-    let (s_req, r_req) = channel[WriteRequest[T]]();
-    let (s_res, r_res) = channel[WriteResponse[T]]();
+  pub fn new() -> (Writer, WriterBackend) {
+    let (s_req, r_req) = channel[WriteRequest]();
+    let (s_res, r_res) = channel[WriteResponse]();
 
     let writer = Writer({ requests: s_req, responses: r_res });
     let backend = WriterBackend({ requests: r_req, responses: s_res });
@@ -194,8 +200,8 @@ pub mod Writer {
     (writer, backend)
   }
 
-  pub fn .write[D, T, I; Ext[T], Iterator[I, T]](&self: &Writer[T], data: I) -> WriteResponse[T] {
-    let data = data.collect[List]();
+  pub fn .write[T, I; Cast[T, N32], Iterator[I, T]](&self: &Writer, data: I) -> WriteResponse {
+    let data = data.map(fn* (value: T) { value as N32 }).collect[List]();
 
     self.requests.send(WriteRequest(data));
 
@@ -210,28 +216,33 @@ pub mod Writer {
     response
   }
 
-  pub fn .print(&self: &Writer[Char], String(data): String) {
-    self.write(data.iter());
+  pub fn .forever(&self: &Writer) -> Bool {
+    self.requests.forever()
   }
-  pub fn .println(&self: &Writer[Char], String(data): String) {
+
+  pub fn .print(&self: &Writer, String(data): String) {
+    self.write[Char](data.iter());
+  }
+  pub fn .println(&self: &Writer, String(data): String) {
     data.push_back('\n');
-    self.write(data.iter());
+    self.write[Char](data.iter());
   }
 }
 
-pub struct* WriteRequest[T](pub List[T]);
-pub enum* WriteResponse[T] {
+#[impl(Show)]
+pub struct* WriteRequest(pub List[N32]);
+
+#[impl(Show)]
+pub enum* WriteResponse {
   Complete(),
-  Incomplete(List[T]),
+  Incomplete(List[N32]),
   Err(),
 }
 
-pub struct WriterBackend[T](
-  { requests: Receiver[WriteRequest[T]], responses: Sender[WriteResponse[T]] }
-);
+pub struct WriterBackend({ requests: Receiver[WriteRequest], responses: Sender[WriteResponse] });
 pub mod WriterBackend {
-  pub fn .drop_writer[T; Ext[T]](self: WriterBackend[T], writer: Writer[T]) ->
-    (List[WriteRequest[T]], List[WriteResponse[T]])
+  pub fn .drop_writer(self: WriterBackend, writer: Writer) ->
+    (List[WriteRequest], List[WriteResponse])
   {
     let WriterBackend({ requests: r_req, responses: s_res }) = self;
     let Writer({ requests: s_req, responses: r_res }) = writer;
@@ -259,10 +270,7 @@ pub mod WriterBackend {
     (rem_req, rem_res)
   }
 
-  pub fn .handle_requests[
-    T, F*;
-    Ext[T], fn F(WriteRequest[T]) -> WriteResponse[T]
-  ](&self: &WriterBackend[T], f: F) {
+  pub fn .handle_requests[F*; fn F(WriteRequest) -> WriteResponse](&self: &WriterBackend, f: F) {
     while self.requests.recv() is Some(request) {
       let response = f(request);
       self.responses.send(response);
@@ -270,22 +278,22 @@ pub mod WriterBackend {
   }
 }
 
-pub impl ext_write_request[T; Ext[T]]: Ext[WriteRequest[T]] = Ext::struct_;
-pub impl ext_write_response[T; Ext[T]]: Ext[WriteResponse[T]] {
-  fn encode(response: WriteResponse[T]) -> Ext[WriteResponse[T]] {
+pub impl ext_write_request: Ext[WriteRequest] = Ext::struct_;
+pub impl ext_write_response: Ext[WriteResponse] {
+  fn encode(response: WriteResponse) -> Ext[WriteResponse] {
     match response {
       WriteResponse::Complete() {
-        safe transmute[Ext[(N32, ())], Ext[WriteResponse[T]]]((0, ()) as Ext)
+        safe transmute[Ext[(N32, ())], Ext[WriteResponse]]((0, ()) as Ext)
       }
       WriteResponse::Incomplete(data) {
-        safe transmute[Ext[(N32, List[T])], Ext[WriteResponse[T]]]((1, data) as Ext)
+        safe transmute[Ext[(N32, List[N32])], Ext[WriteResponse]]((1, data) as Ext)
       }
-      WriteResponse::Err() { safe transmute[Ext[(N32, ())], Ext[WriteResponse[T]]]((2, ()) as Ext) }
+      WriteResponse::Err() { safe transmute[Ext[(N32, ())], Ext[WriteResponse]]((2, ()) as Ext) }
     }
   }
 
-  fn decode(response: Ext[WriteResponse[T]]) -> WriteResponse[T] {
-    let tuple = safe transmute[Ext[WriteResponse[T]], Ext[(N32, Ext[Unknown])]](response);
+  fn decode(response: Ext[WriteResponse]) -> WriteResponse {
+    let tuple = safe transmute[Ext[WriteResponse], Ext[(N32, Ext[Unknown])]](response);
     let (code, value) = tuple as (N32, Ext[Unknown]);
 
     when {
@@ -294,7 +302,7 @@ pub impl ext_write_response[T; Ext[T]]: Ext[WriteResponse[T]] {
         WriteResponse::Complete()
       }
       code == 1 {
-        WriteResponse::Incomplete(safe transmute[Ext[Unknown], Ext[List[T]]](value) as List[T])
+        WriteResponse::Incomplete(safe transmute[Ext[Unknown], Ext[List[N32]]](value) as List[N32])
       }
       code == 2 {
         let _ = safe transmute[Ext[Unknown], Ext[()]](value) as ();

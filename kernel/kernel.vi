@@ -8,9 +8,18 @@ pub mod fs;
 mod terminal;
 
 use process::Processes;
-use ipc::stream::{Connections, Reader, ReaderBackend, Source, Target, Writer, WriterBackend};
+use ipc::stream::{
+  Connections,
+  ReadResponse,
+  Reader,
+  ReaderBackend,
+  Source,
+  Target,
+  Writer,
+  WriterBackend,
+};
 use user::UserId;
-use terminal::Terminals;
+use terminal::{TerminalConfig, Terminals};
 
 pub struct Kernel({ processes: Processes, io: IO, terminals: Terminals, connections: Connections });
 
@@ -24,8 +33,16 @@ pub fn main(&io: &IO) {
   let shell = helpers::shell();
   let pid_shell = processes.spawn(shell, UserId::root());
 
-  // connect shell stdout to tty
-  connections.connect(Source::Stdout(pid_shell), Target::IO());
+  // create tty terminal device
+  let tty = terminals.create(TerminalConfig({ input_line_buffering: true }));
+
+  // connect shell stdin to io through tty
+  connections.connect(Source::IO(), Target::TerminalInput(tty));
+  connections.connect(Source::TerminalInput(tty), Target::Stdin(pid_shell));
+
+  // connect shell stdout to io through tty
+  connections.connect(Source::Stdout(pid_shell), Target::TerminalOutput(tty));
+  connections.connect(Source::TerminalOutput(tty), Target::IO());
 
   // setup kernel struct
   let kernel = Kernel({ processes, io, terminals, connections });
@@ -33,7 +50,7 @@ pub fn main(&io: &IO) {
   // start scheduler
   process::scheduler::run(&kernel);
 
-  let Kernel({ processes, io: io_, terminals, connections }) = kernel;
+  let Kernel({ processes, io: io_, terminals, connections: _ }) = kernel;
   io = io_;
 
   // placeholder cleanup mostly to satisfy compiler

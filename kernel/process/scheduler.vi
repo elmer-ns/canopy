@@ -1,74 +1,130 @@
 
-use terminal::tty::TTY;
-use ipc::stream::{ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
-use #root::{util::transmute, debug::log};
+use terminal::{TerminalInput, TerminalOutput};
+use ipc::stream::{Node, ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
+use #root::debug::log;
 
-fn read[D](r: ReadRequest, target: Target, &kernel: &Kernel) -> ReadResponse[D] {
-  if kernel.connections.source(&target) is Some(source) {
-    match source {
-      Source::None() {
-        ReadResponse::Data([])
-      }
-      Source::Stdout(pid) {
-        // Stdout is a writer and will actively push data when writing
-        ReadResponse::Data([])
-      }
-      Source::TerminalInput(tid) {
-        error("todo");
-        ReadResponse::Err()
-      }
-      Source::TerminalOutput(tid) {
-        error("todo");
-        ReadResponse::Err()
-      }
-      Source::IO() {
-        error("todo");
-        ReadResponse::Err()
+fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
+  let source = kernel.connections.source(target);
+
+  let response = match source {
+    Source::None() { Some(ReadResponse::Data([])) }
+    Source::Stdout(_pid) {
+      // Stdout is a writer and will actively push data when writing
+      Some(ReadResponse::Data([]))
+    }
+    Source::TerminalInput(tid) {
+      if kernel.terminals.get(tid) is Some(&terminal) {
+        Some(Node::pull(&TerminalInput(&terminal), r, fn* (r) {
+          read(&Target::TerminalInput(tid), r, &kernel)
+        }))
+      } else {
+        None()
       }
     }
-  } else {
-    ReadResponse::Err()
-  }
+    Source::TerminalOutput(tid) {
+      if kernel.terminals.get(tid) is Some(&terminal) {
+        Some(Node::pull(&TerminalOutput(&terminal), r, fn* (r) {
+          read(&Target::TerminalInput(tid), r, &kernel)
+        }))
+      } else {
+        None()
+      }
+    }
+    Source::IO() {
+      let ReadRequest(n) = r;
+
+      let data = [];
+
+      for _ in 0..n {
+        if kernel.io.read_char() is Some(char) {
+          data.push_back(char as N32);
+        } else {
+          break;
+        }
+      }
+
+      Some(ReadResponse::Data(data))
+    }
+  };
+
+  let response = response.or_use(ReadResponse::Err());
+  //log("request: {r.show()},\n response: {response.show()}\n\n");
+  response
 }
-fn write[D](r: WriteRequest[D], source: Source, &kernel: &Kernel) -> WriteResponse[D] {
-  if kernel.connections.target(&source) is Some(target) {
-    match target {
-      Target::None() {
-        let WriteRequest(data) = r;
-        WriteResponse::Incomplete(data)
-      }
-      Target::IO() {
-        let WriteRequest(data) = r;
-        let data = safe transmute[List[D], List[Char]](data);
-        let str = String(data);
+fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
+  let target = kernel.connections.target(source);
 
-        kernel.io.print(str);
-        WriteResponse::Complete()
-      }
-      _ {
+  let response = match target {
+    Target::None() {
+      // drop data
+      let WriteRequest(_data) = r;
+      Some(WriteResponse::Complete())
+    }
+    Target::Stdin(pid) {
+      if kernel.processes.process(pid) is Some(&process) {
         let WriteRequest(data) = r;
-        WriteResponse::Incomplete(data)
+        process.stdin.write_buffer(data.iter());
+        Some(WriteResponse::Complete())
+      } else {
+        None()
       }
     }
-  } else {
-    let WriteRequest(data) = r;
-    WriteResponse::Incomplete(data)
-  }
+    Target::TerminalInput(tid) {
+      if kernel.terminals.get(tid) is Some(&terminal) {
+        Some(Node::push(&TerminalInput(&terminal), r, fn* (r) {
+          write(&Source::TerminalInput(tid), r, &kernel)
+        }))
+      } else {
+        None()
+      }
+    }
+    Target::TerminalOutput(tid) {
+      if kernel.terminals.get(tid) is Some(&terminal) {
+        Some(Node::push(&TerminalOutput(&terminal), r, fn* (r) {
+          write(&Source::TerminalOutput(tid), r, &kernel)
+        }))
+      } else {
+        None()
+      }
+    }
+    Target::IO() {
+      let WriteRequest(data) = r;
+      let data = data.map(fn* (value: N32) { value as Char });
+      let str = String(data);
+
+      kernel.io.print(str);
+      kernel.io.flush();
+      Some(WriteResponse::Complete())
+    }
+  };
+
+  response.or_use(WriteResponse::Err())
 }
 
 fn update(&Process({ state, user: _, stdin, stdout }): &Process, pid: ProcessId, &kernel: &Kernel) {
   state = match state {
     ProcessState::Running(task) {
       match task.poll(1) {
-        TaskPoll::Done(output) { ProcessState::Finished(output) }
+        TaskPoll::Done(output) {
+          log("process ({pid}) finished");
+          ProcessState::Finished(output)
+        }
         TaskPoll::Remaining(task) { ProcessState::Running(task) }
       }
     }
     s { s }
   };
 
-  stdin.handle_requests(fn* (request) { read(request, Target::Stdin(pid), &kernel) });
-  stdout.handle_requests(fn* (request) { write(request, Source::Stdout(pid), &kernel) })
+  stdout.handle_requests(fn* (request: WriteRequest) {
+    write(&Source::Stdout(pid), request, &kernel)
+  });
+  stdin.handle_requests(fn* (request: ReadRequest) {
+    let rd = read(&Target::Stdin(pid), request, &kernel);
+
+    //log("rd: {rd.show()}");
+
+    rd
+  });
 }
 
 pub fn run(&kernel: &Kernel) {

@@ -1,32 +1,98 @@
 
-use ipc::stream::{stream, ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
+use ipc::stream::{Node, ReadRequest, ReadResponse, WriteRequest, WriteResponse};
 use lib::generational::GenArray::{GenArray, GenIndex};
 use #root::{debug::error, util::erase};
 
-pub mod tty;
+pub struct TerminalConfig(pub { input_line_buffering: Bool });
 
-pub struct Terminal(pub { input: TerminalInput, output: TerminalOutput });
+pub struct Terminal(pub {
+  input_buffer: List[N32],
+  input_end: Bool,
+  input_err: Bool,
+  output_buffer: List[N32],
+  config: TerminalConfig,
+});
 
-pub struct TerminalInput({ buffer: List[Char] });
+pub struct TerminalInput(pub &Terminal);
 
-impl : stream::Node[TerminalInput, Char] {
-  fn pull[P*; fn P(ReadRequest) -> ReadResponse[Char]](
-    &self: &TerminalInput,
-    ReadRequest(n): ReadRequest,
-    pull: P,
-  ) -> ReadResponse[Char] {
-    debug::error("todo")
-  }
-  fn push[P*; fn P(WriteRequest[Char]) -> WriteResponse[Char]](
-    &self: &TerminalInput,
-    WriteRequest(data): WriteRequest[Char],
-    push: P,
-  ) -> WriteResponse[Char] {
-    debug::error("todo")
+pub mod TerminalInput {
+  pub impl : Node[TerminalInput] {
+    fn pull[P*; fn P(ReadRequest) -> ReadResponse](
+      &TerminalInput(&terminal): &TerminalInput,
+      ReadRequest(n): ReadRequest,
+      pull: P,
+    ) -> ReadResponse {
+      if !(terminal.input_end or terminal.input_err) {
+        let pulled = pull(ReadRequest(n));
+        match pulled {
+          ReadResponse::Data(data) {
+            for value in data {
+              terminal.input_buffer.push_back(value);
+            };
+          }
+          ReadResponse::End() { terminal.input_end = true; }
+          ReadResponse::Err() { terminal.input_err = true; }
+        }
+      }
+
+      let n = if terminal.config.input_line_buffering {
+        let i = terminal.input_buffer.len();
+        while i > 0 {
+          if terminal.input_buffer.get(i - 1).assume() as Char == '\n' {
+            break;
+          };
+          i -= 1;
+        };
+        i
+      } else {
+        n
+      };
+
+      let output = if terminal.input_buffer.len() > n {
+        let buf = replace(&terminal.input_buffer, []);
+        let (output, keep) = buf.split_at(n);
+
+        replace(&terminal.input_buffer, keep);
+        output
+      } else {
+        replace(&terminal.input_buffer, [])
+      };
+
+      ReadResponse::Data(output)
+    }
+    fn push[P*; fn P(WriteRequest) -> WriteResponse](
+      &_self: &TerminalInput,
+      WriteRequest(data): WriteRequest,
+      push: P,
+    ) -> WriteResponse {
+      // currently, this only pushes data right through with no modifications
+      push(WriteRequest(data))
+    }
   }
 }
 
-pub struct TerminalOutput({ buffer: List[Char] });
+pub struct TerminalOutput(pub &Terminal);
+
+pub mod TerminalOutput {
+  pub impl : Node[TerminalOutput] {
+    fn pull[P*; fn P(ReadRequest) -> ReadResponse](
+      &TerminalOutput(&terminal): &TerminalOutput,
+      ReadRequest(n): ReadRequest,
+      pull: P,
+    ) -> ReadResponse {
+      // currently, this only pulls data right through with no modifications
+      pull(ReadRequest(n))
+    }
+    fn push[P*; fn P(WriteRequest) -> WriteResponse](
+      &_self: &TerminalOutput,
+      WriteRequest(data): WriteRequest,
+      push: P,
+    ) -> WriteResponse {
+      // currently, this only pushes data right through with no modifications
+      push(WriteRequest(data))
+    }
+  }
+}
 
 #[impl(Eq, Ord, Show)]
 pub struct* TerminalId(GenIndex);
@@ -38,7 +104,19 @@ pub mod Terminals {
     Terminals(GenArray::new())
   }
 
-  pub fn terminal(&self: &Terminals, TerminalId(index): TerminalId) -> Option[&Terminal] {
+  pub fn .create(&self: &Terminals, config: TerminalConfig) -> TerminalId {
+    let terminal = Terminal({
+      input_buffer: [],
+      input_end: false,
+      input_err: false,
+      output_buffer: [],
+      config,
+    });
+
+    TerminalId(self!.insert(terminal))
+  }
+
+  pub fn .get(&self: &Terminals, TerminalId(index): TerminalId) -> Option[&Terminal] {
     self!.at(index)
   }
 

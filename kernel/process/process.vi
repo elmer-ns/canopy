@@ -1,8 +1,7 @@
 
 use lib::generational::GenList::{GenList, GenIndex};
 use user::UserId;
-use #root::{Ext, debug::error, util::erase};
-use ipc::stream::{Source, Target};
+use #root::{Ext, debug::error, ops::Cast, util::erase};
 
 pub mod scheduler;
 
@@ -14,12 +13,20 @@ pub enum ProcessState {
 pub struct Process(pub {
   state: ProcessState,
   user: UserId,
-  stdin: ReaderBackend[Char],
-  stdout: WriterBackend[Char],
+  stdin: ReaderBackend,
+  stdout: WriterBackend,
 });
 
 #[impl(Ord, Eq, Show)]
 pub struct* ProcessId(GenIndex);
+
+pub mod ProcessId {
+  pub impl : Cast[ProcessId, String] {
+    fn cast(ProcessId(index): ProcessId) -> String {
+      "{index.index()}v{index.generation()}"
+    }
+  }
+}
 
 pub struct Processes(GenList[Process]);
 
@@ -29,8 +36,8 @@ pub mod Processes {
   }
 
   pub fn .spawn(&self: &Processes, graft: Graft, user: UserId) -> ProcessId {
-    let (stdin, stdin_backend) = Reader::new[Char]();
-    let (stdout, stdout_backend) = Writer::new[Char]();
+    let (stdin, stdin_backend) = Reader::new();
+    let (stdout, stdout_backend) = Writer::new();
 
     let input = ProcessInput({ stdin, stdout });
 
@@ -60,12 +67,12 @@ pub mod Processes {
   }
 }
 
-pub struct ProcessInput(pub { stdin: Reader[Char], stdout: Writer[Char] });
+pub struct ProcessInput(pub { stdin: Reader, stdout: Writer });
 pub mod ProcessInput {
   pub impl : Ext[ProcessInput] = Ext::struct_;
 }
 
-pub struct ProcessOutput(pub { stdin: Reader[Char], stdout: Writer[Char] });
+pub struct ProcessOutput(pub { stdin: Reader, stdout: Writer });
 pub mod ProcessOutput {
   pub impl : Ext[ProcessOutput] = Ext::struct_;
 }

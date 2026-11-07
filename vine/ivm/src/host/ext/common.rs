@@ -241,6 +241,8 @@ pub fn channels<'ivm>() -> impl Register<Host<'ivm>> {
     ExtFn("ivm:channel:sender:id", |ChannelSender(id)| (ChannelSender(id), id)),
     ExtFn("ivm:channel:receiver:id", |ChannelReceiver(id)| (ChannelReceiver(id), id)),
     ExtFn("ivm:channel:eq", |(a, b): (ChannelId, ChannelId)| a == b),
+    ExtFn("vi:channel:sender:ready", |sender: ChannelSender| (true, sender)),
+    ExtFn("vi:channel:receiver:ready", |receiver: ChannelReceiver| (true, receiver)),
   )
 }
 

@@ -1,6 +1,4 @@
 
-use #root::data;
-
 pub mod GenArray;
 pub mod GenList;
 

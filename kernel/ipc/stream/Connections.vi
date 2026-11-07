@@ -1,6 +1,5 @@
 
-use #root::data::{Array, Map};
-use lib::generational::GenArray::{GenArray, GenIndex};
+use #root::data::Map;
 
 pub struct* Connections({ targets: Map[Source, Target], sources: Map[Target, Source] });
 
@@ -25,11 +24,11 @@ pub mod Connections {
     self.sources.remove(&target).assume();
   }
 
-  pub fn .target(&self: &Connections, source: &Source) -> Option[Target] {
-    self.targets.get(source)
+  pub fn .target(&self: &Connections, source: &Source) -> Target {
+    self.targets.get(source).or_use(Target::None())
   }
 
-  pub fn .source(&self: &Connections, target: &Target) -> Option[Source] {
-    self.sources.get(target)
+  pub fn .source(&self: &Connections, target: &Target) -> Source {
+    self.sources.get(target).or_use(Source::None())
   }
 }
