@@ -1,6 +1,6 @@
 
 use terminal::{TerminalInput, TerminalOutput};
-use ipc::stream::{Node, ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
+use ipc::stream::{ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
 use #root::debug::log;
 
 fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
@@ -14,18 +14,25 @@ fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
     }
     Source::TerminalInput(tid) {
       if kernel.terminals.get(tid) is Some(&terminal) {
-        Some(Node::pull(&TerminalInput(&terminal), r, fn* (r) {
-          read(&Target::TerminalInput(tid), r, &kernel)
-        }))
+        Some(
+          TerminalInput(&terminal).pull(
+            r,
+            fn* (r) { read(&Target::TerminalInput(tid), r, &kernel) },
+            fn* (r) { write(&Source::TerminalOutput(tid), r, &kernel) },
+          )
+        )
       } else {
         None()
       }
     }
     Source::TerminalOutput(tid) {
       if kernel.terminals.get(tid) is Some(&terminal) {
-        Some(Node::pull(&TerminalOutput(&terminal), r, fn* (r) {
-          read(&Target::TerminalInput(tid), r, &kernel)
-        }))
+        Some(
+          TerminalOutput(&terminal).pull(
+            r,
+            fn* (r) { read(&Target::TerminalInput(tid), r, &kernel) },
+          )
+        )
       } else {
         None()
       }
@@ -71,18 +78,25 @@ fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
     }
     Target::TerminalInput(tid) {
       if kernel.terminals.get(tid) is Some(&terminal) {
-        Some(Node::push(&TerminalInput(&terminal), r, fn* (r) {
-          write(&Source::TerminalInput(tid), r, &kernel)
-        }))
+        Some(
+          TerminalInput(&terminal).push(
+            r,
+            fn* (r) { write(&Source::TerminalInput(tid), r, &kernel) },
+            fn? (r) { write(&Source::TerminalOutput(tid), r, &kernel) },
+          )
+        )
       } else {
         None()
       }
     }
     Target::TerminalOutput(tid) {
       if kernel.terminals.get(tid) is Some(&terminal) {
-        Some(Node::push(&TerminalOutput(&terminal), r, fn* (r) {
-          write(&Source::TerminalOutput(tid), r, &kernel)
-        }))
+        Some(
+          TerminalOutput(&terminal).push(
+            r,
+            fn* (r) { write(&Source::TerminalOutput(tid), r, &kernel) },
+          )
+        )
       } else {
         None()
       }
@@ -118,13 +132,7 @@ fn update(&Process({ state, user: _, stdin, stdout }): &Process, pid: ProcessId,
   stdout.handle_requests(fn* (request: WriteRequest) {
     write(&Source::Stdout(pid), request, &kernel)
   });
-  stdin.handle_requests(fn* (request: ReadRequest) {
-    let rd = read(&Target::Stdin(pid), request, &kernel);
-
-    //log("rd: {rd.show()}");
-
-    rd
-  });
+  stdin.handle_requests(fn* (request: ReadRequest) { read(&Target::Stdin(pid), request, &kernel) });
 }
 
 pub fn run(&kernel: &Kernel) {

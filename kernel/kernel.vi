@@ -34,7 +34,7 @@ pub fn main(&io: &IO) {
   let pid_shell = processes.spawn(shell, UserId::root());
 
   // create tty terminal device
-  let tty = terminals.create(TerminalConfig({ input_line_buffering: true }));
+  let tty = terminals.create(TerminalConfig({ input_line_buffering: true, echo: true }));
 
   // connect shell stdin to io through tty
   connections.connect(Source::IO(), Target::TerminalInput(tty));

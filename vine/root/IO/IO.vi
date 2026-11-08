@@ -10,7 +10,7 @@ pub mod File;
 pub type IO;
 
 pub mod IO {
-  const eof: Char = N32::maximum as Char;
+  pub const eof: Char = N32::maximum as Char;
 
   /// Prints the given string to stdout with a trailing newline.
   pub fn .println(&io: &IO, str: String) {

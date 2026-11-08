@@ -3,94 +3,166 @@ use ipc::stream::{Node, ReadRequest, ReadResponse, WriteRequest, WriteResponse};
 use lib::generational::GenArray::{GenArray, GenIndex};
 use #root::{debug::error, util::erase};
 
-pub struct TerminalConfig(pub { input_line_buffering: Bool });
+pub struct TerminalConfig(pub { input_line_buffering: Bool, echo: Bool });
 
 pub struct Terminal(pub {
   input_buffer: List[N32],
+  input_ready: N32,
   input_end: Bool,
   input_err: Bool,
   output_buffer: List[N32],
+  output_ready: N32,
+  output_end: Bool,
+  output_err: Bool,
   config: TerminalConfig,
 });
 
 pub struct TerminalInput(pub &Terminal);
 
 pub mod TerminalInput {
-  pub impl : Node[TerminalInput] {
-    fn pull[P*; fn P(ReadRequest) -> ReadResponse](
-      &TerminalInput(&terminal): &TerminalInput,
-      ReadRequest(n): ReadRequest,
-      pull: P,
-    ) -> ReadResponse {
-      if !(terminal.input_end or terminal.input_err) {
-        let pulled = pull(ReadRequest(n));
-        match pulled {
-          ReadResponse::Data(data) {
-            for value in data {
-              terminal.input_buffer.push_back(value);
-            };
-          }
-          ReadResponse::End() { terminal.input_end = true; }
-          ReadResponse::Err() { terminal.input_err = true; }
-        }
+  pub fn .next(&TerminalInput(&terminal): &TerminalInput, char: Char) {
+    terminal.input_buffer.push_back(char as N32);
+
+    if terminal.config.echo {
+      TerminalOutput(&terminal).next(char);
+    }
+
+    if !terminal.config.input_line_buffering or char == '\n' or char == IO::eof {
+      terminal.input_ready = terminal.input_buffer.len();
+    }
+  }
+
+  pub fn .write[E?; fn E(WriteRequest) -> WriteResponse](
+    &TerminalInput(&terminal): &TerminalInput,
+    data: List[N32],
+    write_echo: E,
+  ) {
+    for value in data {
+      TerminalInput(&terminal).next(value as Char);
+    };
+
+    if terminal.config.echo {
+      let echo_data = TerminalOutput(&terminal).flush(None());
+      write_echo(WriteRequest(echo_data));
+    }
+  }
+
+  pub fn .flush(&TerminalInput(&terminal): &TerminalInput, n: Option[N32]) -> List[N32] {
+    let n = n.or_use(terminal.input_ready).min(terminal.input_ready);
+
+    if terminal.input_buffer.len() > n {
+      terminal.input_ready -= n;
+      let buf = replace(&terminal.input_buffer, []);
+      let (output, keep) = buf.split_at(n);
+
+      replace(&terminal.input_buffer, keep);
+      output
+    } else {
+      terminal.input_ready = 0;
+      replace(&terminal.input_buffer, [])
+    }
+  }
+
+  pub fn .pull[P*, E?; fn P(ReadRequest) -> ReadResponse, fn E(WriteRequest) -> WriteResponse](
+    &TerminalInput(&terminal): &TerminalInput,
+    ReadRequest(n): ReadRequest,
+    pull: P,
+    write_echo: E,
+  ) -> ReadResponse {
+    if !(terminal.input_end or terminal.input_err) {
+      let pulled = pull(ReadRequest(n));
+      match pulled {
+        ReadResponse::Data(data) { TerminalInput(&terminal).write(data, write_echo); }
+        ReadResponse::End() { terminal.input_end = true; }
+        ReadResponse::Err() { terminal.input_err = true; }
       }
-
-      let n = if terminal.config.input_line_buffering {
-        let i = terminal.input_buffer.len();
-        while i > 0 {
-          if terminal.input_buffer.get(i - 1).assume() as Char == '\n' {
-            break;
-          };
-          i -= 1;
-        };
-        i
-      } else {
-        n
-      };
-
-      let output = if terminal.input_buffer.len() > n {
-        let buf = replace(&terminal.input_buffer, []);
-        let (output, keep) = buf.split_at(n);
-
-        replace(&terminal.input_buffer, keep);
-        output
-      } else {
-        replace(&terminal.input_buffer, [])
-      };
-
-      ReadResponse::Data(output)
     }
-    fn push[P*; fn P(WriteRequest) -> WriteResponse](
-      &_self: &TerminalInput,
-      WriteRequest(data): WriteRequest,
-      push: P,
-    ) -> WriteResponse {
-      // currently, this only pushes data right through with no modifications
-      push(WriteRequest(data))
+
+    let data = TerminalInput(&terminal).flush(Some(n));
+    let empty = data.len() == 0;
+
+    when {
+      empty and terminal.input_end { ReadResponse::End() }
+      empty and terminal.input_err { ReadResponse::Err() }
+      _ { ReadResponse::Data(data) }
     }
+  }
+
+  pub fn .push[
+    P*, E?;
+    fn P(WriteRequest) -> WriteResponse, fn E(WriteRequest) -> WriteResponse
+  ](
+    &self: &TerminalInput,
+    WriteRequest(data): WriteRequest,
+    push: P,
+    write_echo: E,
+  ) -> WriteResponse {
+    self.write(data, write_echo);
+    push(WriteRequest(self.flush(None())))
   }
 }
 
 pub struct TerminalOutput(pub &Terminal);
 
 pub mod TerminalOutput {
-  pub impl : Node[TerminalOutput] {
-    fn pull[P*; fn P(ReadRequest) -> ReadResponse](
-      &TerminalOutput(&terminal): &TerminalOutput,
-      ReadRequest(n): ReadRequest,
-      pull: P,
-    ) -> ReadResponse {
-      // currently, this only pulls data right through with no modifications
-      pull(ReadRequest(n))
+  pub fn .next(&TerminalOutput(&terminal): &TerminalOutput, char: Char) {
+    terminal.output_buffer.push_back(char as N32);
+
+    terminal.output_ready = terminal.output_buffer.len();
+  }
+
+  pub fn .write(&self: &TerminalOutput, data: List[N32]) {
+    for value in data {
+      self.next(value as Char)
     }
-    fn push[P*; fn P(WriteRequest) -> WriteResponse](
-      &_self: &TerminalOutput,
-      WriteRequest(data): WriteRequest,
-      push: P,
-    ) -> WriteResponse {
-      // currently, this only pushes data right through with no modifications
-      push(WriteRequest(data))
+  }
+
+  pub fn .flush(&TerminalOutput(&terminal): &TerminalOutput, n: Option[N32]) -> List[N32] {
+    let n = n.or_use(terminal.output_ready).min(terminal.output_ready);
+
+    if terminal.output_buffer.len() > n {
+      terminal.output_ready -= n;
+      let buf = replace(&terminal.output_buffer, []);
+      let (output, keep) = buf.split_at(n);
+
+      replace(&terminal.output_buffer, keep);
+      output
+    } else {
+      terminal.output_ready = 0;
+      replace(&terminal.output_buffer, [])
     }
+  }
+
+  pub fn .pull[P*; fn P(ReadRequest) -> ReadResponse](
+    &TerminalOutput(&terminal): &TerminalOutput,
+    ReadRequest(n): ReadRequest,
+    pull: P,
+  ) -> ReadResponse {
+    if !(terminal.output_end or terminal.output_err) {
+      let pulled = pull(ReadRequest(n));
+      match pulled {
+        ReadResponse::Data(data) { TerminalOutput(&terminal).write(data); }
+        ReadResponse::End() { terminal.output_end = true; }
+        ReadResponse::Err() { terminal.output_err = true; }
+      }
+    }
+
+    let data = TerminalOutput(&terminal).flush(Some(n));
+    let empty = data.len() == 0;
+
+    when {
+      empty and terminal.output_end { ReadResponse::End() }
+      empty and terminal.output_err { ReadResponse::Err() }
+      _ { ReadResponse::Data(data) }
+    }
+  }
+  pub fn .push[P*; fn P(WriteRequest) -> WriteResponse](
+    &self: &TerminalOutput,
+    WriteRequest(data): WriteRequest,
+    push: P,
+  ) -> WriteResponse {
+    self.write(data);
+    push(WriteRequest(self.flush(None())))
   }
 }
 
@@ -107,9 +179,13 @@ pub mod Terminals {
   pub fn .create(&self: &Terminals, config: TerminalConfig) -> TerminalId {
     let terminal = Terminal({
       input_buffer: [],
+      input_ready: 0,
       input_end: false,
       input_err: false,
       output_buffer: [],
+      output_ready: 0,
+      output_end: false,
+      output_err: false,
       config,
     });
 
