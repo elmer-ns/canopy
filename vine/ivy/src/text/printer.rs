@@ -28,6 +28,16 @@ struct Printer<'a> {
   at_start: bool,
 }
 
+pub enum Task<'a> {
+  Expr(&'a Expr),
+  Stmts(&'a [Stmt]),
+  Stmt(&'a Stmt),
+  Text(&'static str),
+  Newline,
+  Indent,
+  Outdent,
+}
+
 impl Printer<'_> {
   fn new(table: &Table) -> Printer<'_> {
     Printer { table, indent: 0, output: String::new(), at_start: true }
@@ -48,60 +58,74 @@ impl Printer<'_> {
   }
 
   fn print_stmts(&mut self, stmts: &[Stmt]) {
-    self.print("{");
-    self.indent();
-    self.newline();
-    for stmt in stmts {
-      self.print_stmt(stmt);
-      self.newline();
-    }
-    self.outdent();
-    self.print("}");
+    self.print_tasks(Task::Stmts(stmts));
   }
 
-  fn print_stmt(&mut self, (a, b): &Stmt) {
-    self.print_expr(a);
-    self.print(" = ");
-    self.print_expr(b);
-  }
+  fn print_tasks(&mut self, root: Task<'_>) {
+    let mut tasks = vec![root];
 
-  fn print_expr(&mut self, expr: &Expr) {
-    match expr {
-      Expr::Node(name, children) => {
-        self.print_name(name);
-        if !children.is_empty() {
-          let multiline = children.iter().filter(|x| !is_leaf(x)).count() > 1;
-          self.print("(");
-          if multiline {
-            self.indent();
-            self.newline();
-          }
-          let mut start = true;
-          for child in children {
-            if !start {
+    while let Some(task) = tasks.pop() {
+      match task {
+        Task::Expr(expr) => match expr {
+          Expr::Node(name, children) => {
+            self.print_name(name);
+            if !children.is_empty() {
+              let multiline = children.iter().filter(|x| !is_leaf(x)).count() > 1;
+
+              self.print("(");
+
               if multiline {
+                self.indent();
                 self.newline();
-              } else {
-                self.print(" ");
+              }
+
+              tasks.push(Task::Text(")"));
+
+              if multiline {
+                tasks.push(Task::Outdent);
+                tasks.push(Task::Newline);
+              }
+
+              for (i, child) in children.iter().enumerate().rev() {
+                tasks.push(Task::Expr(child));
+
+                if i > 0 {
+                  tasks.push(if multiline { Task::Newline } else { Task::Text(" ") })
+                }
               }
             }
-            self.print_expr(child);
-            start = false;
           }
-          if multiline {
-            self.newline();
-            self.outdent();
+          Expr::Wire(wire) => self.print(wire),
+          Expr::Free(None) => self.print("^"),
+          Expr::Free(Some(n)) => self.print(format_args!("^{n}")),
+          Expr::Interpolation(_) => unreachable!(),
+          Expr::Subnet(expr, stmts) => {
+            tasks.push(Task::Stmts(stmts));
+            tasks.push(Task::Expr(expr))
           }
-          self.print(")");
+        },
+        Task::Stmts(stmts) => {
+          self.print("{");
+          self.indent();
+          self.newline();
+
+          tasks.push(Task::Text("}"));
+          tasks.push(Task::Outdent);
+
+          for stmt in stmts.iter().rev() {
+            tasks.push(Task::Newline);
+            tasks.push(Task::Stmt(stmt))
+          }
         }
-      }
-      Expr::Wire(wire) => self.print(wire),
-      Expr::Free(None) => self.print("^"),
-      Expr::Free(Some(n)) => self.print(format_args!("^{n}")),
-      Expr::Interpolation(_) => unreachable!(),
-      Expr::Subnet(expr, stmts) => {
-        self.print_expr(expr);
-        self.print_stmts(stmts);
+        Task::Stmt((a, b)) => {
+          tasks.push(Task::Expr(b));
+          tasks.push(Task::Text(" = "));
+          tasks.push(Task::Expr(a));
+        }
+        Task::Text(text) => self.print(text),
+        Task::Newline => self.newline(),
+        Task::Indent => self.indent(),
+        Task::Outdent => self.outdent(),
       }
     }
   }

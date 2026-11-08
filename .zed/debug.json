@@ -13,4 +13,18 @@
       "cwd": "$ZED_WORKTREE_ROOT",
     },
   },
+  {
+    "label": "Debug build kernel",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/vine/target/debug/vine",
+    "sourceLanguages": ["rust"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": ["build", "$ZED_WORKTREE_ROOT/kernel"],
+    "build": {
+      "command": "cargo",
+      "args": ["build", "--manifest-path", "$ZED_WORKTREE_ROOT/vine/Cargo.toml", "--bin", "vine"],
+      "cwd": "$ZED_WORKTREE_ROOT",
+    },
+  },
 ]

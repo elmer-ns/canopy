@@ -353,9 +353,16 @@ impl VineBuildCommand {
     let nets = if self.flat {
       Nets::from_flat_nets(&nets)
     } else {
-      let mut nets = TreeNet::from_flat_nets(&nets);
-      nets.values_mut().for_each(TreeNet::resolve_links);
-      Nets::from_tree_nets(&nets)
+      let mut tree_nets = TreeNet::from_flat_nets(&nets);
+      tree_nets.values_mut().for_each(TreeNet::resolve_links);
+
+      let nets = Nets::from_tree_nets(&tree_nets);
+
+      for (_, tree_net) in tree_nets {
+        tree_net.drop_iteratively();
+      }
+
+      nets
     };
     let text = nets.print(table);
     if let Some(out) = self.out {

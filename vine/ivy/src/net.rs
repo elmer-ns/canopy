@@ -215,6 +215,27 @@ impl<N> TreeNet<N> {
 }
 
 impl TreeNet {
+  pub fn drop_iteratively(mut self) {
+    fn drop_tree_iteratively(root: TreeNode) {
+      let mut pending = vec![root];
+
+      while let Some(mut node) = pending.pop() {
+        if let TreeNode::Node(_, children) = &mut node {
+          pending.append(children)
+        }
+      }
+    }
+
+    for root in self.free.drain(..) {
+      drop_tree_iteratively(root);
+    }
+
+    for (a, b) in self.links.drain(..) {
+      drop_tree_iteratively(a);
+      drop_tree_iteratively(b);
+    }
+  }
+
   pub fn decode<N: TreeDecode<Ctx>, Ctx>(self, ctx: &mut Ctx) -> Result<TreeNet<N>, N::Error> {
     Ok(TreeNet {
       wires: self.wires,

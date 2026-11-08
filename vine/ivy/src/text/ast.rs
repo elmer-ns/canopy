@@ -222,13 +222,35 @@ impl Net {
   pub fn from_tree(net: &TreeNet) -> Self {
     let mut vars = WireNames::default();
 
-    fn transform(vars: &mut WireNames, node: &TreeNode) -> Expr {
-      match node {
-        TreeNode::Wire(wire) => Expr::Wire(vars.get(*wire)),
-        TreeNode::Node(name, children) => {
-          Expr::Node(name.clone(), children.iter().map(|node| transform(vars, node)).collect())
+    fn transform(vars: &mut WireNames, root: &TreeNode) -> Expr {
+      enum Task<'a> {
+        Visit(&'a TreeNode),
+        BuildNode(Name, usize),
+      }
+
+      let mut tasks = vec![Task::Visit(root)];
+      let mut results = Vec::new();
+
+      while let Some(task) = tasks.pop() {
+        match task {
+          Task::Visit(TreeNode::Wire(wire)) => {
+            results.push(Expr::Wire(vars.get(*wire)));
+          }
+          Task::Visit(TreeNode::Node(name, children)) => {
+            tasks.push(Task::BuildNode(name.clone(), children.len()));
+
+            for child in children.iter().rev() {
+              tasks.push(Task::Visit(child));
+            }
+          }
+          Task::BuildNode(name, child_count) => {
+            let children = results.split_off(results.len() - child_count);
+            results.push(Expr::Node(name, children));
+          }
         }
       }
+
+      results.pop().unwrap()
     }
 
     let mut stmts = Vec::new();
