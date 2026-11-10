@@ -20,6 +20,7 @@ use ipc::stream::{
 };
 use user::UserId;
 use terminal::{TerminalConfig, Terminals};
+use #root::IO::File;
 
 pub struct Kernel({ processes: Processes, io: IO, terminals: Terminals, connections: Connections });
 
@@ -30,8 +31,13 @@ pub fn main(&io: &IO) {
   let terminals = Terminals::new();
 
   // spawn shell process for testing
-  let shell = helpers::shell();
-  let pid_shell = processes.spawn(shell, UserId::root());
+  let shell_file = File::open(&io, "shell/shell.iv").assume();
+  let shell_ivy = shell_file.read_string(&io).assume();
+  shell_file.close(&io);
+  let shell_program = parse_ivy(shell_ivy).assume();
+  let shell_graft = shell_program.resolve(":shell::entry").assume();
+
+  let pid_shell = processes.spawn(shell_graft, UserId::root());
 
   // create tty terminal device
   let tty = terminals.create(TerminalConfig({ input_line_buffering: true, echo: true }));
@@ -56,8 +62,5 @@ pub fn main(&io: &IO) {
   // placeholder cleanup mostly to satisfy compiler
   while processes.try_drop() is Some(p) {
     processes = p;
-  }
-  while terminals.try_drop() is Some(t) {
-    terminals = t;
   }
 }

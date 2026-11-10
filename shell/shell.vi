@@ -10,7 +10,7 @@ pub fn entry(input: Ext[ProcessInput]) -> Ext[ProcessOutput] {
   stdout.println("ahhhh!");
 
   while stdin.forever() {
-    let read = stdin.read(4);
+    let read = stdin.read(16);
 
     if read is ReadResponse::Data(data) {
       stdout.write[N32](data.iter());

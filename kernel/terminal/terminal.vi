@@ -3,9 +3,9 @@ use ipc::stream::{Node, ReadRequest, ReadResponse, WriteRequest, WriteResponse};
 use lib::generational::GenArray::{GenArray, GenIndex};
 use #root::{debug::error, util::erase};
 
-pub struct TerminalConfig(pub { input_line_buffering: Bool, echo: Bool });
+pub struct* TerminalConfig(pub { input_line_buffering: Bool, echo: Bool });
 
-pub struct Terminal(pub {
+pub struct* Terminal(pub {
   input_buffer: List[N32],
   input_ready: N32,
   input_end: Bool,
@@ -42,6 +42,7 @@ pub mod TerminalInput {
     };
 
     if terminal.config.echo {
+      // TODO: Handle potential error or incomplete echo write
       let echo_data = TerminalOutput(&terminal).flush(None());
       write_echo(WriteRequest(echo_data));
     }
@@ -169,7 +170,7 @@ pub mod TerminalOutput {
 #[impl(Eq, Ord, Show)]
 pub struct* TerminalId(GenIndex);
 
-pub struct Terminals(GenArray[Terminal]);
+pub struct* Terminals(GenArray[Terminal]);
 
 pub mod Terminals {
   pub fn new() -> Terminals {

@@ -29,7 +29,7 @@ impl TermConfigGuard {
     cbreak.c_lflag &= !(ICANON | ECHO);
 
     cbreak.c_cc[VMIN] = 0;
-    cbreak.c_cc[VTIME] = 1;
+    cbreak.c_cc[VTIME] = 0;
 
     if unsafe { tcsetattr(STDIN_FILENO, TCSANOW, &cbreak) != 0 } {
       return Err(io::Error::last_os_error());

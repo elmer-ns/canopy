@@ -50,8 +50,45 @@ pub mod Processes {
     ProcessId(index)
   }
 
+  pub fn .remove_process(&self: &Processes, ProcessId(index): ProcessId) -> Option[ProcessResult] {
+    if
+      self!.at(index)
+        is Some(&Process({ state: *state, user: *user, stdin: *stdin, stdout: *stdout }))
+    {
+      match state {
+        &ProcessState::Finished(_) {
+          let Process(
+            { state, user, stdin: stdin_backend, stdout: stdout_backend }
+          ) = self!.remove(index).assume();
+
+          match state {
+            ProcessState::Finished(ProcessOutput({ stdin, stdout })) {
+              stdin_backend.drop_reader(stdin);
+              stdout_backend.drop_writer(stdout);
+              Some(ProcessResult())
+            }
+            t {
+              safe erase(stdin_backend);
+              safe erase(stdout_backend);
+              safe erase(t);
+
+              error("unreachable")
+            }
+          }
+        }
+        _ { None() }
+      }
+    } else {
+      None()
+    }
+  }
+
   pub fn .process(&self: &Processes, ProcessId(index): ProcessId) -> Option[&Process] {
     self!.at(index)
+  }
+
+  pub fn .count(&self: &Processes) -> N32 {
+    self!.len()
   }
 
   pub fn .try_drop(Processes(array): Processes) -> Option[Processes] {
@@ -75,4 +112,9 @@ pub mod ProcessInput {
 pub struct ProcessOutput(pub { stdin: Reader, stdout: Writer });
 pub mod ProcessOutput {
   pub impl : Ext[ProcessOutput] = Ext::struct_;
+}
+
+pub struct* ProcessResult();
+pub mod ProcessResult {
+  pub impl : Ext[ProcessResult] = Ext::struct_;
 }

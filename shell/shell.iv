@@ -609,6 +609,124 @@ vi:synthetic[vi:synthetic:composite_reconstruct#1] {
   )
 }
 
+:root::Channel::Receiver::recv#4[:kernel::ipc::stream::ReadResponse] {
+  ^ = ivm:x(
+    ivm:x(ivm:n32#1 0)
+    ivm:ext:split[ivm:unpair](ivm:y(1 ivm:ext:merge[vi:n32:eq](ivm:n32 ivm:ext:merge[ivm:branch](
+      ivm:branch[:kernel::ipc::stream::ReadResponse::decode#4, :kernel::ipc::stream::ReadResponse::decode#3]
+      ivm:x(1 ivm:x(2 0))
+    ))) 2)
+  )
+}
+
+:root::Channel::Receiver::recv#5[:kernel::ipc::stream::ReadResponse] {
+  ^ = ivm:x(ivm:x(ivm:n32 ivm:eraser) ivm:eraser)
+}
+
+:kernel::ipc::stream::ReadResponse::decode#3 {
+  ^ = ivm:x(ivm:eraser ivm:x(
+    ivm:ext:split[ivm:list:len](ivm:y(0 ivm:ext:merge:swap[vi:n32:lt](ivm:n32 ivm:ext:merge[ivm:branch](
+      ivm:branch[
+        :root::ops::Range::exclusive_iter::advance#3[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
+        :root::ops::Range::exclusive_iter::advance#2[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
+      ]
+      ivm:x(ivm:n32 ivm:x(0 ivm:x(ivm:ext:merge[ivm:branch](
+        ivm:branch[
+          :root::Ext::list::decode#4[:root::Ext::identity],
+          :root::Ext::list::decode#5[:root::Ext::identity],
+        ]
+        ivm:x(ivm:x(
+          ivm:x(1 ivm:ext:split[ivm:list:drop](ivm:eraser ivm:eraser))
+          ivm:x(ivm:x(ivm:n32 ivm:x(2 2)) 3)
+        ) 4)
+      ) 4)))
+    ))) 1)
+    ivm:x(ivm:n32 3)
+  ))
+}
+
+:kernel::ipc::stream::ReadResponse::decode#4 {
+  ^ = ivm:x(ivm:y(0 ivm:ext:merge[vi:n32:eq](ivm:n32#1 ivm:ext:merge[ivm:branch](
+    ivm:branch[:kernel::ipc::stream::ReadResponse::decode#7, :kernel::ipc::stream::ReadResponse::decode#6]
+    ivm:x(0 1)
+  ))) 1)
+}
+
+:kernel::ipc::stream::ReadResponse::decode#6 {
+  ^ = ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:n32#1 ivm:eraser)))
+}
+
+:kernel::ipc::stream::ReadResponse::decode#7 {
+  ^ = ivm:x(ivm:y(ivm:eraser ivm:ext:merge[vi:n32:eq](ivm:n32#2 ivm:ext:merge[ivm:branch](ivm:branch[:kernel::ipc::stream::ReadResponse::decode#10, :kernel::ipc::stream::ReadResponse::decode#9] 0))) 0)
+}
+
+:kernel::ipc::stream::ReadResponse::decode#9 {
+  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
+}
+
+:kernel::ipc::stream::ReadResponse::decode#10 {
+  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
+}
+
+:root::Channel::Receiver::recv#4[:kernel::ipc::stream::ext_write_response] {
+  ^ = ivm:x(
+    ivm:x(ivm:n32#1 0)
+    ivm:ext:split[ivm:unpair](ivm:y(1 ivm:ext:merge[vi:n32:eq](ivm:n32 ivm:ext:merge[ivm:branch](
+      ivm:branch[:kernel::ipc::stream::ext_write_response::decode#4, :kernel::ipc::stream::ext_write_response::decode#3]
+      ivm:x(1 ivm:x(2 0))
+    ))) 2)
+  )
+}
+
+:root::Channel::Receiver::recv#5[:kernel::ipc::stream::ext_write_response] {
+  ^ = ivm:x(ivm:x(ivm:n32 ivm:eraser) ivm:eraser)
+}
+
+:kernel::ipc::stream::ext_write_response::decode#3 {
+  ^ = ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:n32 ivm:eraser)))
+}
+
+:kernel::ipc::stream::ext_write_response::decode#4 {
+  ^ = ivm:x(ivm:y(0 ivm:ext:merge[vi:n32:eq](ivm:n32#1 ivm:ext:merge[ivm:branch](
+    ivm:branch[:kernel::ipc::stream::ext_write_response::decode#7, :kernel::ipc::stream::ext_write_response::decode#6]
+    ivm:x(0 1)
+  ))) 1)
+}
+
+:kernel::ipc::stream::ext_write_response::decode#6 {
+  ^ = ivm:x(ivm:eraser ivm:x(
+    ivm:ext:split[ivm:list:len](ivm:y(0 ivm:ext:merge:swap[vi:n32:lt](ivm:n32 ivm:ext:merge[ivm:branch](
+      ivm:branch[
+        :root::ops::Range::exclusive_iter::advance#3[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
+        :root::ops::Range::exclusive_iter::advance#2[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
+      ]
+      ivm:x(ivm:n32 ivm:x(0 ivm:x(ivm:ext:merge[ivm:branch](
+        ivm:branch[
+          :root::Ext::list::decode#4[:root::Ext::identity],
+          :root::Ext::list::decode#5[:root::Ext::identity],
+        ]
+        ivm:x(ivm:x(
+          ivm:x(1 ivm:ext:split[ivm:list:drop](ivm:eraser ivm:eraser))
+          ivm:x(ivm:x(ivm:n32 ivm:x(2 2)) 3)
+        ) 4)
+      ) 4)))
+    ))) 1)
+    ivm:x(ivm:n32#1 3)
+  ))
+}
+
+:kernel::ipc::stream::ext_write_response::decode#7 {
+  ^ = ivm:x(ivm:y(ivm:eraser ivm:ext:merge[vi:n32:eq](ivm:n32#2 ivm:ext:merge[ivm:branch](ivm:branch[:kernel::ipc::stream::ext_write_response::decode#10, :kernel::ipc::stream::ext_write_response::decode#9] 0))) 0)
+}
+
+:kernel::ipc::stream::ext_write_response::decode#9 {
+  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
+}
+
+:kernel::ipc::stream::ext_write_response::decode#10 {
+  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
+}
+
 :root::Ext::encode::cast[:root::Ext::composite[
   :root::derive::Composite::object[vi:synthetic:Object#2[:stdin]],
   :root::derive::NonNil[:root::derive::Composite::object[vi:synthetic:Object#1[:stdout]]],
@@ -934,65 +1052,6 @@ vi:synthetic[vi:synthetic:composite_reconstruct#1] {
   ^ = ivm:x(ivm:x(ivm:x(0 0) 1) 1)
 }
 
-:root::Channel::Receiver::recv#4[:kernel::ipc::stream::ReadResponse] {
-  ^ = ivm:x(
-    ivm:x(ivm:n32#1 0)
-    ivm:ext:split[ivm:unpair](ivm:y(1 ivm:ext:merge[vi:n32:eq](ivm:n32 ivm:ext:merge[ivm:branch](
-      ivm:branch[:kernel::ipc::stream::ReadResponse::decode#4, :kernel::ipc::stream::ReadResponse::decode#3]
-      ivm:x(1 ivm:x(2 0))
-    ))) 2)
-  )
-}
-
-:root::Channel::Receiver::recv#5[:kernel::ipc::stream::ReadResponse] {
-  ^ = ivm:x(ivm:x(ivm:n32 ivm:eraser) ivm:eraser)
-}
-
-:kernel::ipc::stream::ReadResponse::decode#3 {
-  ^ = ivm:x(ivm:eraser ivm:x(
-    ivm:ext:split[ivm:list:len](ivm:y(0 ivm:ext:merge:swap[vi:n32:lt](ivm:n32 ivm:ext:merge[ivm:branch](
-      ivm:branch[
-        :root::ops::Range::exclusive_iter::advance#3[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
-        :root::ops::Range::exclusive_iter::advance#2[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
-      ]
-      ivm:x(ivm:n32 ivm:x(0 ivm:x(ivm:ext:merge[ivm:branch](
-        ivm:branch[
-          :root::Ext::list::decode#4[:root::Ext::identity],
-          :root::Ext::list::decode#5[:root::Ext::identity],
-        ]
-        ivm:x(ivm:x(
-          ivm:x(1 ivm:ext:split[ivm:list:drop](ivm:eraser ivm:eraser))
-          ivm:x(ivm:x(ivm:n32 ivm:x(2 2)) 3)
-        ) 4)
-      ) 4)))
-    ))) 1)
-    ivm:x(ivm:n32 3)
-  ))
-}
-
-:kernel::ipc::stream::ReadResponse::decode#4 {
-  ^ = ivm:x(ivm:y(0 ivm:ext:merge[vi:n32:eq](ivm:n32#1 ivm:ext:merge[ivm:branch](
-    ivm:branch[:kernel::ipc::stream::ReadResponse::decode#7, :kernel::ipc::stream::ReadResponse::decode#6]
-    ivm:x(0 1)
-  ))) 1)
-}
-
-:kernel::ipc::stream::ReadResponse::decode#6 {
-  ^ = ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:n32#1 ivm:eraser)))
-}
-
-:kernel::ipc::stream::ReadResponse::decode#7 {
-  ^ = ivm:x(ivm:y(ivm:eraser ivm:ext:merge[vi:n32:eq](ivm:n32#2 ivm:ext:merge[ivm:branch](ivm:branch[:kernel::ipc::stream::ReadResponse::decode#10, :kernel::ipc::stream::ReadResponse::decode#9] 0))) 0)
-}
-
-:kernel::ipc::stream::ReadResponse::decode#9 {
-  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
-}
-
-:kernel::ipc::stream::ReadResponse::decode#10 {
-  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
-}
-
 :kernel::ipc::stream::Writer::print {
   ^ = ivm:x(
     ivm:x(0 1)
@@ -1114,65 +1173,6 @@ vi:synthetic[vi:synthetic:composite_reconstruct#1] {
     ivm:x(ivm:eraser ivm:x(ivm:n32#1 ivm:x(0 ivm:x(1 ivm:eraser))))
     ivm:x(0 1)
   )
-}
-
-:root::Channel::Receiver::recv#4[:kernel::ipc::stream::ext_write_response] {
-  ^ = ivm:x(
-    ivm:x(ivm:n32#1 0)
-    ivm:ext:split[ivm:unpair](ivm:y(1 ivm:ext:merge[vi:n32:eq](ivm:n32 ivm:ext:merge[ivm:branch](
-      ivm:branch[:kernel::ipc::stream::ext_write_response::decode#4, :kernel::ipc::stream::ext_write_response::decode#3]
-      ivm:x(1 ivm:x(2 0))
-    ))) 2)
-  )
-}
-
-:root::Channel::Receiver::recv#5[:kernel::ipc::stream::ext_write_response] {
-  ^ = ivm:x(ivm:x(ivm:n32 ivm:eraser) ivm:eraser)
-}
-
-:kernel::ipc::stream::ext_write_response::decode#3 {
-  ^ = ivm:x(ivm:eraser ivm:x(ivm:eraser ivm:x(ivm:n32 ivm:eraser)))
-}
-
-:kernel::ipc::stream::ext_write_response::decode#4 {
-  ^ = ivm:x(ivm:y(0 ivm:ext:merge[vi:n32:eq](ivm:n32#1 ivm:ext:merge[ivm:branch](
-    ivm:branch[:kernel::ipc::stream::ext_write_response::decode#7, :kernel::ipc::stream::ext_write_response::decode#6]
-    ivm:x(0 1)
-  ))) 1)
-}
-
-:kernel::ipc::stream::ext_write_response::decode#6 {
-  ^ = ivm:x(ivm:eraser ivm:x(
-    ivm:ext:split[ivm:list:len](ivm:y(0 ivm:ext:merge:swap[vi:n32:lt](ivm:n32 ivm:ext:merge[ivm:branch](
-      ivm:branch[
-        :root::ops::Range::exclusive_iter::advance#3[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
-        :root::ops::Range::exclusive_iter::advance#2[:root::util::duplicate, :root::util::erase, :root::numeric::N32, :root::ops::Range::Step::n32],
-      ]
-      ivm:x(ivm:n32 ivm:x(0 ivm:x(ivm:ext:merge[ivm:branch](
-        ivm:branch[
-          :root::Ext::list::decode#4[:root::Ext::identity],
-          :root::Ext::list::decode#5[:root::Ext::identity],
-        ]
-        ivm:x(ivm:x(
-          ivm:x(1 ivm:ext:split[ivm:list:drop](ivm:eraser ivm:eraser))
-          ivm:x(ivm:x(ivm:n32 ivm:x(2 2)) 3)
-        ) 4)
-      ) 4)))
-    ))) 1)
-    ivm:x(ivm:n32#1 3)
-  ))
-}
-
-:kernel::ipc::stream::ext_write_response::decode#7 {
-  ^ = ivm:x(ivm:y(ivm:eraser ivm:ext:merge[vi:n32:eq](ivm:n32#2 ivm:ext:merge[ivm:branch](ivm:branch[:kernel::ipc::stream::ext_write_response::decode#10, :kernel::ipc::stream::ext_write_response::decode#9] 0))) 0)
-}
-
-:kernel::ipc::stream::ext_write_response::decode#9 {
-  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
-}
-
-:kernel::ipc::stream::ext_write_response::decode#10 {
-  ^ = ivm:x(ivm:eraser ivm:x(ivm:n32#2 ivm:eraser))
 }
 
 :kernel::ipc::stream::Writer::println {
@@ -1319,7 +1319,7 @@ vi:synthetic[vi:synthetic:composite_reconstruct#1] {
 :shell::entry#2 {
   ^ = ivm:x(
     ivm:x(ivm:x(
-      ivm:ext:merge[ivm:channel:send](ivm:n32#4 0)
+      ivm:ext:merge[ivm:channel:send](ivm:n32#16 0)
       ivm:ext:split[ivm:channel:recv](ivm:ext:split[ivm:unpair](ivm:ext:merge[ivm:branch](
         ivm:branch[
           :root::Ext::result::decode#3[:root::Ext::identity, :root::Ext::nil],

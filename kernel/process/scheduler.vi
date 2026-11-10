@@ -38,26 +38,15 @@ fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
       }
     }
     Source::IO() {
-      let ReadRequest(n) = r;
-
-      let data = [];
-
-      for _ in 0..n {
-        if kernel.io.read_char() is Some(char) {
-          data.push_back(char as N32);
-        } else {
-          break;
-        }
-      }
-
-      Some(ReadResponse::Data(data))
+      // IO is a writer and will actively push data when writing
+      Some(ReadResponse::Data([]))
     }
   };
 
   let response = response.or_use(ReadResponse::Err());
-  //log("request: {r.show()},\n response: {response.show()}\n\n");
   response
 }
+
 fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
   let target = kernel.connections.target(source);
 
@@ -115,12 +104,19 @@ fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
   response.or_use(WriteResponse::Err())
 }
 
-fn update(&Process({ state, user: _, stdin, stdout }): &Process, pid: ProcessId, &kernel: &Kernel) {
+fn update(
+  &Process({ state, user: _, stdin, stdout }): &Process,
+  pid: ProcessId,
+  &kernel: &Kernel,
+) -> Bool {
+  let finished = false;
+
   state = match state {
     ProcessState::Running(task) {
-      match task.poll(1) {
+      match task.poll(32) {
         TaskPoll::Done(output) {
           log("process ({pid}) finished");
+          finished = true;
           ProcessState::Finished(output)
         }
         TaskPoll::Remaining(task) { ProcessState::Running(task) }
@@ -133,14 +129,56 @@ fn update(&Process({ state, user: _, stdin, stdout }): &Process, pid: ProcessId,
     write(&Source::Stdout(pid), request, &kernel)
   });
   stdin.handle_requests(fn* (request: ReadRequest) { read(&Target::Stdin(pid), request, &kernel) });
+
+  finished
+}
+
+// Write IO input
+fn io_write(&kernel: &Kernel) {
+  let data = kernel.io.full_input()!.map(fn* (value: Char) { value as N32 });
+
+  if data.len() > 0 {
+    write(&Source::IO(), WriteRequest(data), &kernel);
+  }
+}
+
+// Read to IO output
+fn io_read(&kernel: &Kernel) {
+  match read(&Target::IO(), ReadRequest(N32::maximum), &kernel) {
+    ReadResponse::Data(data) {
+      let data = data.map(fn* (value: N32) { value as Char });
+      kernel.io.print(String(data));
+      kernel.io.flush();
+    }
+    ReadResponse::End() {}
+    ReadResponse::Err() {}
+  };
 }
 
 pub fn run(&kernel: &Kernel) {
   log("Running scheduler");
 
   while kernel.io.forever() {
+    let finished = [];
+
+    io_write(&kernel);
+    io_read(&kernel);
+
     for (process, index) in kernel.processes!.iter_ref() {
-      update(process, ProcessId(index), &kernel);
+      let p_finished = update(process, ProcessId(index), &kernel);
+
+      if p_finished {
+        finished.push_back(ProcessId(index));
+      }
+    }
+
+    for pid in finished {
+      kernel.processes.remove_process(pid);
+    }
+
+    if kernel.processes.count() == 0 {
+      log("Exiting scheduler");
+      break;
     }
   }
 }
