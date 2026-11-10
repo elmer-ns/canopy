@@ -19,7 +19,7 @@ use ipc::stream::{
   WriterBackend,
 };
 use user::UserId;
-use terminal::{TerminalConfig, Terminals};
+use terminal::{InputLineBuffering, TerminalConfig, Terminals};
 use #root::IO::File;
 
 pub struct Kernel({ processes: Processes, io: IO, terminals: Terminals, connections: Connections });
@@ -40,7 +40,10 @@ pub fn main(&io: &IO) {
   let pid_shell = processes.spawn(shell_graft, UserId::root());
 
   // create tty terminal device
-  let tty = terminals.create(TerminalConfig({ input_line_buffering: true, echo: true }));
+  let tty = terminals.create(TerminalConfig({
+    input_line_buffering: InputLineBuffering::On({ erase: Some(127 as Char) }),
+    echo: true,
+  }));
 
   // connect shell stdin to io through tty
   connections.connect(Source::IO(), Target::TerminalInput(tty));

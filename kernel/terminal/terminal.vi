@@ -3,7 +3,12 @@ use ipc::stream::{Node, ReadRequest, ReadResponse, WriteRequest, WriteResponse};
 use lib::generational::GenArray::{GenArray, GenIndex};
 use #root::{debug::error, util::erase};
 
-pub struct* TerminalConfig(pub { input_line_buffering: Bool, echo: Bool });
+pub enum* InputLineBuffering {
+  Off(),
+  On({ erase: Option[Char] }),
+}
+
+pub struct* TerminalConfig(pub { input_line_buffering: InputLineBuffering, echo: Bool });
 
 pub struct* Terminal(pub {
   input_buffer: List[N32],
@@ -21,13 +26,36 @@ pub struct TerminalInput(pub &Terminal);
 
 pub mod TerminalInput {
   pub fn .next(&TerminalInput(&terminal): &TerminalInput, char: Char) {
+    if
+      terminal.config.input_line_buffering
+        is InputLineBuffering::On({ erase })
+      and erase is Some(erase_char) and erase_char == char
+    {
+      let input_buffer = replace(&terminal.input_buffer, []);
+      let (a, b) = input_buffer.split_at(input_buffer.len() - 1);
+      replace(&terminal.input_buffer, a);
+      terminal.input_ready = terminal.input_ready.min(terminal.input_buffer.len());
+
+      if terminal.config.echo {
+        TerminalOutput(&terminal).next(8 as Char);
+        TerminalOutput(&terminal).next(' ');
+        TerminalOutput(&terminal).next(8 as Char);
+      }
+
+      return;
+    }
+
     terminal.input_buffer.push_back(char as N32);
 
     if terminal.config.echo {
       TerminalOutput(&terminal).next(char);
     }
 
-    if !terminal.config.input_line_buffering or char == '\n' or char == IO::eof {
+    if
+      terminal.config.input_line_buffering
+        is InputLineBuffering::Off()
+      or char == '\n' or char == IO::eof
+    {
       terminal.input_ready = terminal.input_buffer.len();
     }
   }
