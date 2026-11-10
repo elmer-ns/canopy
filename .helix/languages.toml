@@ -1,0 +1,4 @@
+[language-server.vine]
+command = "vine"
+# list all of your top-level Vine programs (globs are supported)
+args = ["lsp", "--", "src/main.vi"]
