@@ -1,0 +1,66 @@
+
+use #root::{IO::File::{File, Error}, data::Array};
+use lib::generational::GenArray::{GenArray, GenIndex};
+
+pub struct* DiskController({ disks: GenArray[DiskDevice] });
+
+pub struct DiskId(GenIndex);
+
+pub mod DiskController {
+  pub fn new() -> DiskController {
+    DiskController({ disks: GenArray::new() })
+  }
+
+  pub fn insert(&self: &DiskController, disk: DiskDevice) -> DiskId {
+    DiskId(self.disks.insert(disk))
+  }
+
+  pub fn remove(&self: &DiskController, DiskId(index): DiskId) -> Option[DiskDevice] {
+    self.disks.remove(index)
+  }
+
+  pub fn at(&self: &DiskController, DiskId(index): DiskId) -> Option[&DiskDevice] {
+    self.disks.at(index)
+  }
+}
+
+pub struct* DiskDevice({ data: Array[N32], block_size: N32, block_count: N32 });
+
+pub mod DiskDevice {
+  pub fn empty(block_size: N32, block_count: N32) -> DiskDevice {
+    let len = block_size * block_count;
+
+    let n32_len = if len % 4 == 0 { len / 4 } else { len / 4 + 1 };
+
+    let data = Array::from_fn(n32_len, fn* () { 0 });
+
+    DiskDevice({ data, block_size, block_count })
+  }
+
+  pub fn from_host_file(
+    &io: &IO,
+    path: String,
+    block_size: N32,
+    block_count: N32,
+  ) -> Result[DiskDevice, Error] {
+    let file = File::open(&io, path).try;
+
+    let bytes = file.read_bytes(&io);
+
+    file.close(&io);
+
+    let data = (bytes.try) as Array;
+
+    Ok(DiskDevice({ data, block_size, block_count }))
+  }
+
+  pub fn to_host_file(self: DiskDevice, &io: &IO, path: String) -> Result[(), Error] {
+    let file = File::create(&io, path).try;
+    let DiskDevice({ data, block_size, block_count }) = self;
+    let bytes = data as List;
+
+    let write_result = file.write_bytes(&io, bytes);
+    file.close(&io);
+    write_result
+  }
+}

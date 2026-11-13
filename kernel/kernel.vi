@@ -18,6 +18,7 @@ use ipc::stream::{
   Writer,
   WriterBackend,
 };
+use fs::disk::{DiskController, DiskDevice};
 use user::UserId;
 use terminal::{InputLineBuffering, TerminalConfig, Terminals};
 use #root::IO::File;
@@ -29,6 +30,9 @@ pub fn main(&io: &IO) {
   let processes = Processes::new();
   let connections = Connections::new();
   let terminals = Terminals::new();
+  let disks = DiskController::new();
+
+  let disk0 = DiskDevice::empty(64, 512);
 
   // spawn shell process for testing
   let shell_file = File::open(&io, "shell/shell.iv").assume();
