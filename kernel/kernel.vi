@@ -23,7 +23,15 @@ use user::UserId;
 use terminal::{InputLineBuffering, TerminalConfig, Terminals};
 use #root::IO::File;
 
-pub struct Kernel({ processes: Processes, io: IO, terminals: Terminals, connections: Connections });
+pub struct Kernel(
+  {
+    processes: Processes,
+    io: IO,
+    terminals: Terminals,
+    connections: Connections,
+    disks: DiskController,
+  }
+);
 
 pub fn main(&io: &IO) {
   // setup
@@ -32,7 +40,11 @@ pub fn main(&io: &IO) {
   let terminals = Terminals::new();
   let disks = DiskController::new();
 
-  let disk0 = DiskDevice::empty(64, 512);
+  let disk0 = match DiskDevice::from_host_file(&io, "disk0.img", 64, 512) {
+    Ok(d) { d }
+    Err(_) { DiskDevice::empty(64, 512) }
+  };
+  let disk0 = disks.insert(disk0);
 
   // spawn shell process for testing
   let shell_file = File::open(&io, "shell/shell.iv").assume();
@@ -58,13 +70,16 @@ pub fn main(&io: &IO) {
   connections.connect(Source::TerminalOutput(tty), Target::IO());
 
   // setup kernel struct
-  let kernel = Kernel({ processes, io, terminals, connections });
+  let kernel = Kernel({ processes, io, terminals, connections, disks });
 
   // start scheduler
   process::scheduler::run(&kernel);
 
-  let Kernel({ processes, io: io_, terminals, connections: _ }) = kernel;
+  let Kernel({ processes, io: io_, terminals, connections: _, disks }) = kernel;
   io = io_;
+
+  let disk0 = disks.remove(disk0).assume();
+  disk0.to_host_file(&io, "disk0.img");
 
   // placeholder cleanup mostly to satisfy compiler
   while processes.try_drop() is Some(p) {

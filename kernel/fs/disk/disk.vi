@@ -1,7 +1,8 @@
 
-use #root::{IO::File::{File, Error}, data::Array};
+use #root::{IO::File::{File, Error as IoFileError}, data::Array};
 use lib::generational::GenArray::{GenArray, GenIndex};
 
+// Simulated disk controller
 pub struct* DiskController({ disks: GenArray[DiskDevice] });
 
 pub struct DiskId(GenIndex);
@@ -11,56 +12,138 @@ pub mod DiskController {
     DiskController({ disks: GenArray::new() })
   }
 
-  pub fn insert(&self: &DiskController, disk: DiskDevice) -> DiskId {
+  pub fn .insert(&self: &DiskController, disk: DiskDevice) -> DiskId {
     DiskId(self.disks.insert(disk))
   }
 
-  pub fn remove(&self: &DiskController, DiskId(index): DiskId) -> Option[DiskDevice] {
+  pub fn .remove(&self: &DiskController, DiskId(index): DiskId) -> Option[DiskDevice] {
     self.disks.remove(index)
   }
 
-  pub fn at(&self: &DiskController, DiskId(index): DiskId) -> Option[&DiskDevice] {
-    self.disks.at(index)
+  // Read a block from a disk, and return a List of N32 representing 4 byte chunks of the data contained in it, together with the block length in bytes
+  pub fn .read_compressed(
+    &self: &DiskController,
+    DiskId(index): DiskId,
+    block: N32,
+  ) -> Result[(List[N32], N32), Error] {
+    if self.disks.at(index) is Some(&disk) {
+      if block >= disk.block_count {
+        return Err(Error::OutOfBounds());
+      }
+
+      let data = [];
+
+      let block_size = disk.block_size;
+      let words_per_block = DiskDevice::words_per_block(block_size);
+      let offset = block * words_per_block;
+      for i in 0..words_per_block {
+        data.push_back(disk.data.get(offset + i).assume());
+      }
+
+      Ok((data, block_size))
+    } else {
+      Err(Error::NotFound())
+    }
+  }
+
+  // Read a block from a disk, and return a List of the bytes contained in it
+  pub fn .read_bytes(
+    &self: &DiskController,
+    DiskId(index): DiskId,
+    block: N32,
+  ) -> Result[List[N32], Error] {
+    self.read_compressed(DiskId(index), block).map(fn? ((data, len): (List[N32], N32)) {
+      let bytes = [];
+      for word in data {
+        bytes ++= [word & 0xFF, (word >> 8) & 0xFF, (word >> 16) & 0xFF, (word >> 24) & 0xFF];
+      }
+
+      bytes.slice(0..len)
+    })
   }
 }
 
+// Simulated disk device
 pub struct* DiskDevice({ data: Array[N32], block_size: N32, block_count: N32 });
 
 pub mod DiskDevice {
+  pub fn words_per_block(block_size: N32) -> N32 {
+    if block_size % 4 == 0 {
+      block_size / 4
+    } else {
+      block_size / 4 + 1
+    }
+  }
+
   pub fn empty(block_size: N32, block_count: N32) -> DiskDevice {
-    let len = block_size * block_count;
-
-    let n32_len = if len % 4 == 0 { len / 4 } else { len / 4 + 1 };
-
-    let data = Array::from_fn(n32_len, fn* () { 0 });
+    let words_per_block = words_per_block(block_size);
+    let data = Array::from_fn(words_per_block * block_count, fn* () { 0 });
 
     DiskDevice({ data, block_size, block_count })
   }
 
-  pub fn from_host_file(
+  pub fn .from_host_file(
     &io: &IO,
     path: String,
     block_size: N32,
     block_count: N32,
   ) -> Result[DiskDevice, Error] {
-    let file = File::open(&io, path).try;
+    let file = File::open(&io, path).map_err(fn? (io_err) { Error::IO(io_err) }).try;
 
     let bytes = file.read_bytes(&io);
 
     file.close(&io);
 
-    let data = (bytes.try) as Array;
+    let bytes = bytes.map_err(fn? (io_err) { Error::IO(io_err) }).try;
+
+    let words_per_block = words_per_block(block_size);
+    let padded_block_size = words_per_block * 4;
+    let padded_len = padded_block_size * block_count;
+
+    if bytes.len() != padded_len {
+      return Err(Error::IncorrectSize());
+    }
+
+    let word = 0;
+    let word_len = 0;
+    let data = [];
+
+    for byte in bytes {
+      word |= (byte & 0xFF) << (word_len * 8);
+      word_len += 1;
+
+      if word_len == 4 {
+        data.push_back(word);
+        word = 0;
+        word_len = 0;
+      }
+    }
+
+    let data = data as Array;
 
     Ok(DiskDevice({ data, block_size, block_count }))
   }
 
-  pub fn to_host_file(self: DiskDevice, &io: &IO, path: String) -> Result[(), Error] {
-    let file = File::create(&io, path).try;
-    let DiskDevice({ data, block_size, block_count }) = self;
-    let bytes = data as List;
+  pub fn .to_host_file(self: DiskDevice, &io: &IO, path: String) -> Result[(), Error] {
+    let file = File::create(&io, path).map_err(fn? (io_err) { Error::IO(io_err) }).try;
+    let DiskDevice({ data, block_size: _, block_count: _ }) = self;
 
-    let write_result = file.write_bytes(&io, bytes);
+    let data = data as List;
+
+    let bytes = [];
+    for word: N32 in data {
+      bytes ++= [word & 0xFF, (word >> 8) & 0xFF, (word >> 16) & 0xFF, (word >> 24) & 0xFF];
+    }
+
+    let write_result = file.write_bytes(&io, bytes).map_err(fn? (io_err) { Error::IO(io_err) });
     file.close(&io);
     write_result
   }
+}
+
+pub enum? Error {
+  NotFound(),
+  OutOfBounds(),
+  IncorrectSize(),
+  IO(IoFileError),
 }
