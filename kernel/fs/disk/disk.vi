@@ -141,6 +141,7 @@ pub mod DiskDevice {
   }
 }
 
+#[impl(Show)]
 pub enum? Error {
   NotFound(),
   OutOfBounds(),
