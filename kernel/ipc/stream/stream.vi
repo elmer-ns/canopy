@@ -8,7 +8,7 @@ pub mod Connections;
 pub mod Source;
 pub mod Target;
 
-pub struct Reader({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse] });
+pub struct? Reader({ requests: Sender[ReadRequest], responses: Receiver[ReadResponse] });
 
 pub mod Reader {
   pub impl : Ext[Reader] = Ext::struct_;
@@ -185,7 +185,7 @@ pub mod ReaderBackend {
   }
 }
 
-pub struct Writer({ requests: Sender[WriteRequest], responses: Receiver[WriteResponse] });
+pub struct? Writer({ requests: Sender[WriteRequest], responses: Receiver[WriteResponse] });
 
 pub mod Writer {
   pub impl : Ext[Writer] = Ext::struct_;

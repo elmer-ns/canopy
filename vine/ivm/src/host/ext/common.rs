@@ -159,6 +159,14 @@ pub fn tasks<'ivm>() -> impl Register<Host<'ivm>> {
         });
       },
     ),
+    ExtFn(
+      "ivm:task:drop",
+      |task,
+       _: &mut Table,
+       _: &Host<'ivm>,
+       task_handler: &mut dyn TaskHandler<'ivm>,
+       _: &mut Channels<'ivm>| { task_handler.drop_task(task) },
+    ),
   )
 }
 

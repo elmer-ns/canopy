@@ -6,7 +6,7 @@ use #root::{Ext, debug::error, ops::Cast, util::erase};
 pub mod scheduler;
 
 pub enum ProcessState {
-  Running(Task[ProcessOutput]),
+  Running(Task[ProcessInput, ProcessOutput]),
   Finished(ProcessOutput),
 }
 
@@ -48,6 +48,27 @@ pub mod Processes {
     let index = self!.insert(process);
 
     ProcessId(index)
+  }
+
+  pub fn .kill_process(&self: &Processes, ProcessId(index): ProcessId) {
+    if
+      self!.remove(index)
+        is Some(Process({ state, user, stdin: stdin_backend, stdout: stdout_backend }))
+    {
+      match state {
+        ProcessState::Running(task) {
+          // drop task, and erase backends (probably temporary)
+          let _ = task;
+
+          safe erase(stdin_backend);
+          safe erase(stdout_backend);
+        }
+        ProcessState::Finished(ProcessOutput({ stdin, stdout })) {
+          stdin_backend.drop_reader(stdin);
+          stdout_backend.drop_writer(stdout);
+        }
+      }
+    }
   }
 
   pub fn .remove_process(&self: &Processes, ProcessId(index): ProcessId) -> Option[ProcessResult] {
@@ -104,12 +125,12 @@ pub mod Processes {
   }
 }
 
-pub struct ProcessInput(pub { stdin: Reader, stdout: Writer });
+pub struct? ProcessInput(pub { stdin: Reader, stdout: Writer });
 pub mod ProcessInput {
   pub impl : Ext[ProcessInput] = Ext::struct_;
 }
 
-pub struct ProcessOutput(pub { stdin: Reader, stdout: Writer });
+pub struct? ProcessOutput(pub { stdin: Reader, stdout: Writer });
 pub mod ProcessOutput {
   pub impl : Ext[ProcessOutput] = Ext::struct_;
 }

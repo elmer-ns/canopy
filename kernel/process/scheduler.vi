@@ -3,8 +3,8 @@ use terminal::{TerminalInput, TerminalOutput};
 use ipc::stream::{ReadRequest, ReadResponse, Source, Target, WriteRequest, WriteResponse};
 use #root::debug::log;
 
-fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
-  let source = kernel.connections.source(target);
+fn read(target: &Target, r: ReadRequest, &context: &KernelContext) -> ReadResponse {
+  let source = context.connections.source(target);
 
   let response = match source {
     Source::None() { Some(ReadResponse::Data([])) }
@@ -13,12 +13,12 @@ fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
       Some(ReadResponse::Data([]))
     }
     Source::TerminalInput(tid) {
-      if kernel.terminals.get(tid) is Some(&terminal) {
+      if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalInput(&terminal).pull(
             r,
-            fn* (r) { read(&Target::TerminalInput(tid), r, &kernel) },
-            fn* (r) { write(&Source::TerminalOutput(tid), r, &kernel) },
+            fn* (r) { read(&Target::TerminalInput(tid), r, &context) },
+            fn* (r) { write(&Source::TerminalOutput(tid), r, &context) },
           )
         )
       } else {
@@ -26,11 +26,11 @@ fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
       }
     }
     Source::TerminalOutput(tid) {
-      if kernel.terminals.get(tid) is Some(&terminal) {
+      if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalOutput(&terminal).pull(
             r,
-            fn* (r) { read(&Target::TerminalInput(tid), r, &kernel) },
+            fn* (r) { read(&Target::TerminalInput(tid), r, &context) },
           )
         )
       } else {
@@ -47,8 +47,8 @@ fn read(target: &Target, r: ReadRequest, &kernel: &Kernel) -> ReadResponse {
   response
 }
 
-fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
-  let target = kernel.connections.target(source);
+fn write(source: &Source, r: WriteRequest, &context: &KernelContext) -> WriteResponse {
+  let target = context.connections.target(source);
 
   let response = match target {
     Target::None() {
@@ -57,7 +57,7 @@ fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
       Some(WriteResponse::Complete())
     }
     Target::Stdin(pid) {
-      if kernel.processes.process(pid) is Some(&process) {
+      if context.processes.process(pid) is Some(&process) {
         let WriteRequest(data) = r;
         process.stdin.write_buffer(data.iter());
         Some(WriteResponse::Complete())
@@ -66,12 +66,12 @@ fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
       }
     }
     Target::TerminalInput(tid) {
-      if kernel.terminals.get(tid) is Some(&terminal) {
+      if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalInput(&terminal).push(
             r,
-            fn* (r) { write(&Source::TerminalInput(tid), r, &kernel) },
-            fn? (r) { write(&Source::TerminalOutput(tid), r, &kernel) },
+            fn* (r) { write(&Source::TerminalInput(tid), r, &context) },
+            fn? (r) { write(&Source::TerminalOutput(tid), r, &context) },
           )
         )
       } else {
@@ -79,11 +79,11 @@ fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
       }
     }
     Target::TerminalOutput(tid) {
-      if kernel.terminals.get(tid) is Some(&terminal) {
+      if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalOutput(&terminal).push(
             r,
-            fn* (r) { write(&Source::TerminalOutput(tid), r, &kernel) },
+            fn* (r) { write(&Source::TerminalOutput(tid), r, &context) },
           )
         )
       } else {
@@ -95,8 +95,8 @@ fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
       let data = data.map(fn* (value: N32) { value as Char });
       let str = String(data);
 
-      kernel.io.print(str);
-      kernel.io.flush();
+      context.io.print(str);
+      context.io.flush();
       Some(WriteResponse::Complete())
     }
   };
@@ -107,7 +107,7 @@ fn write(source: &Source, r: WriteRequest, &kernel: &Kernel) -> WriteResponse {
 fn update(
   &Process({ state, user: _, stdin, stdout }): &Process,
   pid: ProcessId,
-  &kernel: &Kernel,
+  &context: &KernelContext,
 ) -> Bool {
   let finished = false;
 
@@ -126,46 +126,48 @@ fn update(
   };
 
   stdout.handle_requests(fn* (request: WriteRequest) {
-    write(&Source::Stdout(pid), request, &kernel)
+    write(&Source::Stdout(pid), request, &context)
   });
-  stdin.handle_requests(fn* (request: ReadRequest) { read(&Target::Stdin(pid), request, &kernel) });
+  stdin.handle_requests(fn* (request: ReadRequest) {
+    read(&Target::Stdin(pid), request, &context)
+  });
 
   finished
 }
 
 // Write IO input
-fn io_write(&kernel: &Kernel) {
-  let data = kernel.io.full_input()!.map(fn* (value: Char) { value as N32 });
+fn io_write(&context: &KernelContext) {
+  let data = context.io.full_input()!.map(fn* (value: Char) { value as N32 });
 
   if data.len() > 0 {
-    write(&Source::IO(), WriteRequest(data), &kernel);
+    write(&Source::IO(), WriteRequest(data), &context);
   }
 }
 
 // Read to IO output
-fn io_read(&kernel: &Kernel) {
-  match read(&Target::IO(), ReadRequest(N32::maximum), &kernel) {
+fn io_read(&context: &KernelContext) {
+  match read(&Target::IO(), ReadRequest(N32::maximum), &context) {
     ReadResponse::Data(data) {
       let data = data.map(fn* (value: N32) { value as Char });
-      kernel.io.print(String(data));
-      kernel.io.flush();
+      context.io.print(String(data));
+      context.io.flush();
     }
     ReadResponse::End() {}
     ReadResponse::Err() {}
   };
 }
 
-pub fn run(&kernel: &Kernel) {
+pub fn run(&context: &KernelContext) {
   log("Running scheduler");
 
-  while kernel.io.forever() {
+  while context.io.forever() {
     let finished = [];
 
-    io_write(&kernel);
-    io_read(&kernel);
+    io_write(&context);
+    io_read(&context);
 
-    for (process, index) in kernel.processes!.iter_ref() {
-      let p_finished = update(process, ProcessId(index), &kernel);
+    for (process, index) in context.processes!.iter_ref() {
+      let p_finished = update(process, ProcessId(index), &context);
 
       if p_finished {
         finished.push_back(ProcessId(index));
@@ -173,10 +175,10 @@ pub fn run(&kernel: &Kernel) {
     }
 
     for pid in finished {
-      kernel.processes.remove_process(pid);
+      context.processes.remove_process(pid);
     }
 
-    if kernel.processes.count() == 0 {
+    if context.processes.count() == 0 {
       log("Exiting scheduler");
       break;
     }

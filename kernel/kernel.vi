@@ -23,7 +23,7 @@ use user::UserId;
 use terminal::{InputLineBuffering, TerminalConfig, Terminals};
 use #root::{IO::File::{File, Error as IoFileError}, debug::error};
 
-pub struct Kernel(
+pub struct KernelContext(
   {
     processes: Processes,
     io: IO,
@@ -48,7 +48,8 @@ pub fn main(&io: &IO) {
   let disk0 = disks.insert(disk0);
 
   // spawn shell process for testing
-  let shell_file = File::open(&io, "shell/shell.iv").assume();
+  let shell_path = "shell/shell.iv";
+  let shell_file = File::open(&io, shell_path).assume();
   let shell_ivy = shell_file.read_string(&io).assume();
   shell_file.close(&io);
   let shell_program = parse_ivy(shell_ivy).assume();
@@ -71,12 +72,12 @@ pub fn main(&io: &IO) {
   connections.connect(Source::TerminalOutput(tty), Target::IO());
 
   // setup kernel struct
-  let kernel = Kernel({ processes, io, terminals, connections, disks });
+  let context = KernelContext({ processes, io, terminals, connections, disks });
 
   // start scheduler
-  process::scheduler::run(&kernel);
+  process::scheduler::run(&context);
 
-  let Kernel({ processes, io: io_, terminals, connections: _, disks }) = kernel;
+  let KernelContext({ processes, io: io_, terminals, connections: _, disks }) = context;
   io = io_;
 
   let disk0 = disks.remove(disk0).assume();

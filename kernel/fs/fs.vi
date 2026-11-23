@@ -1,2 +1,34 @@
 
+use #root::{data::Array, ops::Range};
+use disk::DiskId;
+
 pub mod disk;
+
+pub trait[T] FsTy {}
+
+pub struct ArborFs();
+
+pub mod ArborFs {
+  impl : FsTy[ArborFs] {}
+}
+
+pub enum FsTy_ {
+  ArborFs_(ArborFs),
+}
+
+pub mod FsTy_ {}
+
+pub enum FsObject {
+  Directory(),
+  File(),
+}
+
+pub struct BlockDeviceBackends(Array[BlockDeviceBackend_]);
+
+pub struct BlockDeviceHandle({ backend: BlockDeviceBackendHandle, index: N32 });
+
+pub trait[T] BlockDeviceBackend {}
+
+pub enum BlockDeviceBackend_ {}
+
+pub struct BlockDeviceBackendHandle(N32);

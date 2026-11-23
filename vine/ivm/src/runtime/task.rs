@@ -91,6 +91,8 @@ pub trait TaskHandler<'ivm> {
     output_wire: Wire<'ivm>,
     rt: &mut Runtime<'ivm, '_>,
   );*/
+
+  fn drop_task(&mut self, task: TaskToken);
 }
 
 pub(crate) struct SingleThrededTaskState<'ivm> {
@@ -221,6 +223,10 @@ impl<'ivm> TaskHandler<'ivm> for SingleThreadedTaskHandler<'ivm> {
     }
 
     !ongoing_poll
+  }
+
+  fn drop_task(&mut self, _task: TaskToken) {
+    println!("dropping task, TODO: Actually drop the task");
   }
 
   /*  */

@@ -1,22 +1,29 @@
 
-pub type Task[O];
-pub impl [O; Ext[O]]: Ext[Task[O]] = safe Ext::identity;
+pub type Task[I, O];
 
-pub enum TaskPoll[O] {
-  Done(O),
-  Remaining(Task[O]),
+pub impl [I, O]: Ext[Task[I, O]] = safe Ext::identity;
+
+pub impl [I, O; Drop[I]]: Drop[Task[I, O]] {
+  fn drop(self: Task[I, O]) {
+    safe $ivy { ${self as Ext} = vi:ext#2[ivm:task:drop] }
+  }
 }
 
-pub fn spawn_task[I, O; Ext[I], Ext[O]](graft: Graft, input: I) -> Task[O] {
+pub enum TaskPoll[I, O] {
+  Done(O),
+  Remaining(Task[I, O]),
+}
+
+pub fn spawn_task[I, O; Ext[I], Ext[O]](graft: Graft, input: I) -> Task[I, O] {
   safe $ivy { ${graft as Ext} = vi:ext#2[ivm:task:spawn](${input as Ext} ^) }
 }
 
-pub fn .poll[O; Ext[O]](task: Task[O], budget: N32) -> TaskPoll[O] {
-  let output: Ext[Result[Ext[O], Task[O]]] = safe $ivy {
+pub fn .poll[I, O; Ext[O]](task: Task[I, O], budget: N32) -> TaskPoll[I, O] {
+  let output: Ext[Result[Ext[O], Task[I, O]]] = safe $ivy {
     ${task} = vi:ext#2[ivm:task:poll](${budget as Ext} ^)
   };
 
-  let result = match output as Result[Ext[O], Task[O]] {
+  let result = match output as Result[Ext[O], Task[I, O]] {
     Ok(output) { TaskPoll::Done(output as O) }
     Err(task) { TaskPoll::Remaining(task) }
   };

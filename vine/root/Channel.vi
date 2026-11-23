@@ -65,6 +65,12 @@ pub type Receiver[T];
 pub mod Receiver {
   pub impl [T; Ext[T]]: Ext[Receiver[T]] = safe Ext::identity;
 
+  pub impl [T; Drop[T]]: Drop[Receiver[T]] {
+    fn drop(self: Receiver[T]) {
+      safe $ivy { ${self} = vi:ext#1[ivm:channel:receiver:drop] }
+    }
+  }
+
   pub fn .recv[T; Ext[T]](&receiver: &Receiver[T]) -> Option[T] {
     let result: Ext[Result[Ext[T], ()]] = safe $ivy {
       ${receiver} = vi:ext#1[ivm:channel:recv](^ ${~receiver})
