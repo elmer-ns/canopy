@@ -25,10 +25,46 @@ pub enum FsObject {
 
 pub struct BlockDeviceBackends(Array[BlockDeviceBackend_]);
 
+pub mod BlockDeviceBackends {
+  pub fn register_backend(
+    &BlockDeviceBackends(backends): &BlockDeviceBackends,
+    backend: BlockDeviceBackend_,
+  ) -> BlockDeviceBackendHandle {
+    let index = backends.len();
+    backends.push_back(backend);
+
+    BlockDeviceBackendHandle(index)
+  }
+}
+
 pub struct BlockDeviceHandle({ backend: BlockDeviceBackendHandle, index: N32 });
 
-pub trait[T] BlockDeviceBackend {}
+pub trait[T] BlockDeviceBackend {
+  fn .info(&self: &T, context: &KernelContext, device: N32) -> ();
+  fn .write(&self: &T, context: &KernelContext, device: N32, block: N32, data: List[N32]);
+  fn .read(&self: &T, context: &KernelContext, device: N32, block: N32) -> List[N32];
+}
 
-pub enum BlockDeviceBackend_ {}
+pub enum BlockDeviceBackend_ {
+  IoHostFileDisk_(IoHostFileDisk),
+}
+
+pub struct IoHostFileDisk();
+
+pub mod IoHostFileDisk {
+  pub impl : BlockDeviceBackend[IoHostFileDisk] {
+    fn info(&self: &IoHostFileDisk, context: &KernelContext, device: N32) -> () {}
+    fn write(
+      &self: &IoHostFileDisk,
+      context: &KernelContext,
+      device: N32,
+      block: N32,
+      data: List[N32],
+    ) {}
+    fn read(&self: &IoHostFileDisk, context: &KernelContext, device: N32, block: N32) -> List[N32] {
+      []
+    }
+  }
+}
 
 pub struct BlockDeviceBackendHandle(N32);
