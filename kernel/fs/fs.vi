@@ -1,15 +1,133 @@
 
 use #root::{data::Array, ops::Range};
 use disk::DiskId;
+use lib::generational::GenArray::{GenArray, GenIndex};
+use canopyfs::CanopyFs;
 
 pub mod disk;
+pub mod canopyfs;
 
-pub trait[T] FsTy {}
+pub enum* FsError {
+  InvalidSuperblock(),
+  UnsupportedVersion(),
+  CorruptInode(),
+  InvalidInode(),
+  NoSpace(),
+  CorruptBitmap(),
+  InvalidBlock(),
+  DoubleFree(),
+  InvalidDirectoryEntry(),
+  DirectoryFull(),
+  NotFound(),
+  InvalidName(),
+  InvalidDirEntry(),
+  InvalidOffset(),
+  FileTooLarge(),
+  DeviceTooSmall(),
+  UnsupportedBlockSize(),
+  NotFile(),
+  NotDirectory(),
+  DirectoryNotEmpty(),
+}
 
-pub struct CanopyFs();
+pub struct* FsInstanceHandle(GenIndex);
 
-pub mod CaonpyFs {
-  impl : FsTy[CanopyFs] {}
+pub trait[T] FsTy {
+  fn .name(self: &T) -> String;
+
+  fn .format[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    device: BlockDeviceHandle,
+    backends: B,
+    block_size: N32,
+  ) -> Result[(), FsError];
+
+  fn .mount[
+    B*;
+    fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_
+  ](self: &T, device: BlockDeviceHandle, backends: B) -> Result[FsInstanceHandle, FsError];
+
+  fn .unmount[
+    B*;
+    fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_
+  ](self: &T, instance: FsInstanceHandle, backends: B) -> Result[(), FsError];
+
+  fn .root[
+    B*;
+    fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_
+  ](self: &T, backends: B, instance: FsInstanceHandle) -> Result[FsObject, FsError];
+
+  fn .lookup[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    object: FsObject,
+    name: String,
+  ) -> Result[FsObject, FsError];
+
+  fn .create[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    parent: FsObject,
+    name: String,
+  ) -> Result[FsObject, FsError];
+
+  fn .mkdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    parent: FsObject,
+    name: String,
+  ) -> Result[FsObject, FsError];
+
+  fn .remove[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    parent: FsObject,
+    name: String,
+  ) -> Result[(), FsError];
+
+  fn .rmdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    parent: FsObject,
+    name: String,
+  ) -> Result[(), FsError];
+
+  fn .read[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    object: FsObject,
+    offset: N32,
+    length: N32,
+  ) -> Result[Array[N32], FsError];
+
+  fn .write[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    object: FsObject,
+    offset: N32,
+    data: Array[N32],
+  ) -> Result[N32, FsError];
+
+  fn .readdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    dir: FsObject,
+  ) -> Result[Array[FsDirEntry], FsError];
+
+  fn .info[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    self: &T,
+    backends: B,
+    instance: FsInstanceHandle,
+    object: FsObject,
+  ) -> Result[FsObjectInfo, FsError];
 }
 
 pub enum FsTy_ {
@@ -18,10 +136,16 @@ pub enum FsTy_ {
 
 pub mod FsTy_ {}
 
-pub enum FsObject {
+pub struct* FsObject({ index: N32 });
+
+pub enum* FsObjectTy {
   Directory(),
   File(),
 }
+
+pub struct* FsDirEntry({ name: String, object: FsObject });
+
+pub struct* FsObjectInfo({ ty: FsObjectTy, size: N32 });
 
 pub struct BlockDeviceBackends(Array[BlockDeviceBackend_]);
 
@@ -37,10 +161,12 @@ pub mod BlockDeviceBackends {
   }
 }
 
-pub struct BlockDeviceHandle({ backend: BlockDeviceBackendHandle, index: N32 });
+pub struct* BlockDeviceHandle({ backend: BlockDeviceBackendHandle, index: N32 });
+
+pub struct* BlockDeviceInfo({ block_size: N32 });
 
 pub trait[T] BlockDeviceBackend {
-  fn .info(&self: &T, context: &KernelContext, device: N32) -> ();
+  fn .info(&self: &T, context: &KernelContext, device: N32) -> BlockDeviceInfo;
   fn .write(&self: &T, context: &KernelContext, device: N32, block: N32, data: List[N32]);
   fn .read(&self: &T, context: &KernelContext, device: N32, block: N32) -> List[N32];
 }
@@ -53,7 +179,7 @@ pub struct IoHostFileDisk();
 
 pub mod IoHostFileDisk {
   pub impl : BlockDeviceBackend[IoHostFileDisk] {
-    fn info(&self: &IoHostFileDisk, context: &KernelContext, device: N32) -> () {}
+    fn info(&self: &IoHostFileDisk, context: &KernelContext, device: N32) -> BlockDeviceInfo {}
     fn write(
       &self: &IoHostFileDisk,
       context: &KernelContext,
@@ -67,4 +193,4 @@ pub mod IoHostFileDisk {
   }
 }
 
-pub struct BlockDeviceBackendHandle(N32);
+pub struct* BlockDeviceBackendHandle(N32);

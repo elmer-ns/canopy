@@ -63,6 +63,10 @@ pub mod GenArray {
     }
   }
 
+  pub fn .get[T; Fork[T]](&self: &GenArray[T], index: GenIndex) -> Option[T] {
+    self.at(index).map(fn* (value: &T) { *value })
+  }
+
   pub fn .at[T](&self: &GenArray[T], index: GenIndex) -> Option[&T] {
     if index.index >= self.slots.len() {
       return None();
