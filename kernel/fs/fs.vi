@@ -6,14 +6,14 @@ pub mod disk;
 
 pub trait[T] FsTy {}
 
-pub struct ArborFs();
+pub struct CanopyFs();
 
-pub mod ArborFs {
-  impl : FsTy[ArborFs] {}
+pub mod CaonpyFs {
+  impl : FsTy[CanopyFs] {}
 }
 
 pub enum FsTy_ {
-  ArborFs_(ArborFs),
+  CanopyFs_(CanopyFs),
 }
 
 pub mod FsTy_ {}
