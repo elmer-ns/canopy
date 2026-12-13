@@ -18,7 +18,7 @@ use ipc::stream::{
   Writer,
   WriterBackend,
 };
-use fs::disk::{DiskController, DiskDevice, Error as DiskError};
+use fs::disk::{DiskController, DiskDevice, LoadDiskError};
 use user::UserId;
 use terminal::{InputLineBuffering, TerminalConfig, Terminals};
 use #root::{IO::File::{File, Error as IoFileError}, debug::error};
@@ -42,7 +42,7 @@ pub fn main(&io: &IO) {
 
   let disk0 = match DiskDevice::from_host_file(&io, "disk0.img", 64, 512) {
     Ok(d) { d }
-    Err(DiskError::IO(IoFileError::NotFound())) { DiskDevice::empty(64, 512) }
+    Err(LoadDiskError::IO(IoFileError::NotFound())) { DiskDevice::empty(64, 512) }
     Err(err) { error(err.show()) }
   };
   let disk0 = disks.insert(disk0);

@@ -4,17 +4,7 @@ use #root::data::{data, Array};
 pub struct* GenArray[T]({ slots: Array[Slot[T]], free: List[N32], len: N32 });
 
 #[impl(Eq, Ord, Show)]
-pub struct* GenIndex({ index: N32, generation: N32 });
-
-pub mod GenIndex {
-  pub fn .index(&self: &GenIndex) -> N32 {
-    self.index
-  }
-
-  pub fn .generation(&self: &GenIndex) -> N32 {
-    self.generation
-  }
-}
+pub struct* GenIndex(pub { index: N32, generation: N32 });
 
 pub mod GenArray {
   pub fn new[T]() -> GenArray[T] {
@@ -117,7 +107,7 @@ pub mod GenArray {
   }
 }
 
-pub impl iter[T]: data::Iterator::Iterate[GenArray[T], Iter[T], T] {
+pub impl iter[T]: data::Iterator::Iterate[GenArray[T], Iter[T], (T, GenIndex)] {
   fn iter(self: GenArray[T]) -> Iter[T] {
     let GenArray({ slots, free: _, len: _ }) = self;
 

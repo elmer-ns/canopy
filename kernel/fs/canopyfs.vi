@@ -1,5 +1,6 @@
 
 use lib::generational::GenArray::{GenArray, GenIndex};
+use block_device::{BlockDeviceError, BlockDeviceHandle, BlockDeviceInfo};
 
 const FS_BLOCK_BYTES: N32 = 4096;
 const WORDS_PER_BLOCK: N32 = 1024;
@@ -24,7 +25,7 @@ const OBJECT_TYPE_FILE: N32 = 1;
 
 pub struct CanopyFs({ instances: GenArray[Instance] });
 
-struct Instance({ device: BlockDeviceHandle, superblock: Superblock });
+struct* Instance({ device: BlockDeviceHandle, superblock: Superblock });
 
 struct* Superblock(
   {
@@ -105,44 +106,139 @@ fn decode_name(words: Array[N32]) -> Result[String, FsError] {
   Ok(chars as String)
 }
 
-fn get_device_block_count(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
-) -> N32 {
-  backend.info(context, device).block_count
-}
-fn get_device_block_size(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
-) -> N32 {
-  backend.info(context, device).block_size
-}
-
-fn read_fs_block(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn read_fs_block[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   block: N32,
-) -> Result[Array[N32], FsError] {}
+) -> Result[Array[N32], FsError] {
+  let device_info = info(device).map_err(fn? (err) { FsError::BlockDeviceError(err) }).try;
 
-fn write_fs_block(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+  let device_block_size = device_info.block_size;
+
+  if
+    device_block_size == 0
+      or device_block_size > FS_BLOCK_BYTES
+      or FS_BLOCK_BYTES % device_block_size != 0
+      or device_block_size % 4 != 0
+  {
+    return Err(FsError::UnsupportedBlockSize());
+  };
+
+  let device_blocks_per_fs_block = FS_BLOCK_BYTES / device_block_size;
+  let words_per_device_block = device_block_size / 4;
+  let fs_block_count = device_info.block_count / device_blocks_per_fs_block;
+
+  if block >= fs_block_count {
+    return Err(FsError::InvalidBlock());
+  };
+
+  let first_device_block = block * device_blocks_per_fs_block;
+  let words = Array::empty;
+
+  let i: N32 = 0;
+  while i < device_blocks_per_fs_block {
+    let device_data = read(device, first_device_block + i)
+      .map_err(fn? (err) { FsError::BlockDeviceError(err) })
+      .try
+    ;
+
+    if device_data.len() != words_per_device_block {
+      return Err(FsError::InvalidBlock());
+    };
+
+    for word in device_data {
+      words.push_back(word);
+    };
+
+    i += 1;
+  };
+
+  if words.len() != WORDS_PER_BLOCK {
+    return Err(FsError::InvalidBlock());
+  };
+
+  Ok(words)
+}
+
+fn write_fs_block[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   block: N32,
   data: Array[N32],
-) -> Result[(), FsError] {}
-
-fn clear_fs_block(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
-  block: N32,
 ) -> Result[(), FsError] {
+  if data.len() != WORDS_PER_BLOCK {
+    return Err(FsError::InvalidBlock());
+  };
+
+  let device_info = info(device).map_err(fn? (err) { FsError::BlockDeviceError(err) }).try;
+
+  let device_block_size = device_info.block_size;
+
+  if
+    device_block_size == 0
+      or device_block_size > FS_BLOCK_BYTES
+      or FS_BLOCK_BYTES % device_block_size != 0
+      or device_block_size % 4 != 0
+  {
+    return Err(FsError::UnsupportedBlockSize());
+  };
+
+  let device_blocks_per_fs_block = FS_BLOCK_BYTES / device_block_size;
+  let words_per_device_block = device_block_size / 4;
+  let fs_block_count = device_info.block_count / device_blocks_per_fs_block;
+
+  if block >= fs_block_count {
+    return Err(FsError::InvalidBlock());
+  };
+
+  let first_device_block = block * device_blocks_per_fs_block;
+
+  let i: N32 = 0;
+  while i < device_blocks_per_fs_block {
+    let device_data: List[N32] = [];
+
+    let start = i * words_per_device_block;
+    let end = start + words_per_device_block;
+
+    let j = start;
+    while j < end {
+      device_data.push_back(data.get(j).assume());
+      j += 1;
+    };
+
+    write(device, first_device_block + i, device_data)
+      .map_err(fn? (err) { FsError::BlockDeviceError(err) })
+      .try
+    ;
+
+    i += 1;
+  };
+
+  Ok(())
+}
+
+fn clear_fs_block[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](info: I, read: R, write: W, device: BlockDeviceHandle, block: N32) -> Result[(), FsError] {
   let words = Array::new(WORDS_PER_BLOCK, 0);
-  write_fs_block(context, backend, device, block, words)
+  write_fs_block(info, read, write, device, block, words)
 }
 
 fn encode_superblock(sb: Superblock) -> Array[N32] {
@@ -201,23 +297,24 @@ fn decode_superblock(words: Array[N32]) -> Result[Superblock, FsError] {
   }))
 }
 
-fn read_superblock(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
-) -> Result[Superblock, FsError] {
-  let words = read_fs_block(context, backend, device, SUPERBLOCK_BLOCK).try;
+fn read_superblock[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](info: I, read: R, write: W, device: BlockDeviceHandle) -> Result[Superblock, FsError] {
+  let words = read_fs_block(info, read, write, device, SUPERBLOCK_BLOCK).try;
   decode_superblock(words)
 }
 
-fn write_superblock(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
-  sb: Superblock,
-) -> Result[(), FsError] {
+fn write_superblock[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](info: I, read: R, write: W, device: BlockDeviceHandle, sb: Superblock) -> Result[(), FsError] {
   let words = encode_superblock(sb);
-  write_fs_block(context, backend, device, SUPERBLOCK_BLOCK, words)
+  write_fs_block(info, read, write, device, SUPERBLOCK_BLOCK, words)
 }
 
 fn encode_inode(inode: Inode) -> Array[N32] {
@@ -254,10 +351,16 @@ fn decode_inode(words: Array[N32]) -> Result[Inode, FsError] {
   }))
 }
 
-fn read_inode(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn read_inode[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   sb: Superblock,
   inode_index: N32,
 ) -> Result[Inode, FsError] {
@@ -270,7 +373,7 @@ fn read_inode(
   let word_offset = word_index % WORDS_PER_BLOCK;
 
   let block = sb.inode_table_start + block_offset;
-  let words = read_fs_block(context, backend, device, block).try;
+  let words = read_fs_block(info, read, write, device, block).try;
 
   let i = 0;
   let inode_words = Array::from_fn(INODE_WORDS, fn* () {
@@ -282,10 +385,16 @@ fn read_inode(
   decode_inode(inode_words)
 }
 
-fn write_inode(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn write_inode[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   sb: Superblock,
   inode_index: N32,
   inode: Inode,
@@ -299,7 +408,7 @@ fn write_inode(
   let word_offset = word_index % WORDS_PER_BLOCK;
 
   let block = sb.inode_table_start + block_offset;
-  let words = read_fs_block(context, backend, device, block).try;
+  let words = read_fs_block(info, read, write, device, block).try;
   let encoded = encode_inode(inode);
 
   let i: N32 = 0;
@@ -308,20 +417,26 @@ fn write_inode(
     i += 1;
   };
 
-  write_fs_block(context, backend, device, block, words)
+  write_fs_block(info, read, write, device, block, words)
 }
 
-fn bitmap_get(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn bitmap_get[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   bitmap_start: N32,
   index: N32,
 ) -> Result[Bool, FsError] {
   let block_offset = index / (WORDS_PER_BLOCK * 32);
   let bit_index = index % (WORDS_PER_BLOCK * 32);
 
-  let block = read_fs_block(context, backend, device, bitmap_start + block_offset).try;
+  let block = read_fs_block(info, read, write, device, bitmap_start + block_offset).try;
 
   let word_index = bit_index / 32;
   let bit = bit_index % 32;
@@ -330,10 +445,16 @@ fn bitmap_get(
   Ok((word & (1 << bit)) != 0)
 }
 
-fn bitmap_set(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn bitmap_set[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   bitmap_start: N32,
   index: N32,
   allocated: Bool,
@@ -342,7 +463,7 @@ fn bitmap_set(
   let bit_index = index % (WORDS_PER_BLOCK * 32);
 
   let block_number = bitmap_start + block_offset;
-  let words = read_fs_block(context, backend, device, block_number).try;
+  let words = read_fs_block(info, read, write, device, block_number).try;
 
   let word_index = bit_index / 32;
   let bit = bit_index % 32;
@@ -354,15 +475,15 @@ fn bitmap_set(
 
   words.at(word_index).assume().* = new_word;
 
-  write_fs_block(context, backend, device, block_number, words)
+  write_fs_block(info, read, write, device, block_number, words)
 }
 
-fn allocate_block(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
-  &sb: &Superblock,
-) -> Result[N32, FsError] {
+fn allocate_block[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](info: I, read: R, write: W, device: BlockDeviceHandle, &sb: &Superblock) -> Result[N32, FsError] {
   if sb.free_blocks == 0 {
     return Err(FsError::NoSpace());
   };
@@ -370,10 +491,10 @@ fn allocate_block(
   let block = sb.data_start;
 
   while block < sb.total_blocks {
-    let allocated = bitmap_get(context, backend, device, sb.block_bitmap_start, block).try;
+    let allocated = bitmap_get(info, read, write, device, sb.block_bitmap_start, block).try;
 
     if !allocated {
-      bitmap_set(context, backend, device, sb.block_bitmap_start, block, true).try;
+      bitmap_set(info, read, write, device, sb.block_bitmap_start, block, true).try;
 
       sb.free_blocks -= 1;
       return Ok(block);
@@ -385,10 +506,16 @@ fn allocate_block(
   Err(FsError::CorruptBitmap())
 }
 
-fn free_block(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn free_block[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &sb: &Superblock,
   block: N32,
 ) -> Result[(), FsError] {
@@ -396,26 +523,26 @@ fn free_block(
     return Err(FsError::InvalidBlock());
   };
 
-  let allocated = bitmap_get(context, backend, device, sb.block_bitmap_start, block).try;
+  let allocated = bitmap_get(info, read, write, device, sb.block_bitmap_start, block).try;
 
   if !allocated {
     return Err(FsError::DoubleFree());
   };
 
-  bitmap_set(context, backend, device, sb.block_bitmap_start, block, false).try;
+  bitmap_set(info, read, write, device, sb.block_bitmap_start, block, false).try;
 
-  clear_fs_block(context, backend, device, block).try;
+  clear_fs_block(info, read, write, device, block).try;
   sb.free_blocks += 1;
 
   Ok(())
 }
 
-fn allocate_inode(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
-  &sb: &Superblock,
-) -> Result[N32, FsError] {
+fn allocate_inode[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](info: I, read: R, write: W, device: BlockDeviceHandle, &sb: &Superblock) -> Result[N32, FsError] {
   if sb.free_inodes == 0 {
     return Err(FsError::NoSpace());
   };
@@ -423,10 +550,10 @@ fn allocate_inode(
   let index: N32 = 2;
 
   while index < sb.total_inodes {
-    let allocated = bitmap_get(context, backend, device, sb.inode_bitmap_start, index).try;
+    let allocated = bitmap_get(info, read, write, device, sb.inode_bitmap_start, index).try;
 
     if !allocated {
-      bitmap_set(context, backend, device, sb.inode_bitmap_start, index, true).try;
+      bitmap_set(info, read, write, device, sb.inode_bitmap_start, index, true).try;
 
       sb.free_inodes -= 1;
       return Ok(index);
@@ -438,10 +565,16 @@ fn allocate_inode(
   Err(FsError::CorruptBitmap())
 }
 
-fn free_inode(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn free_inode[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &sb: &Superblock,
   inode_index: N32,
 ) -> Result[(), FsError] {
@@ -449,13 +582,13 @@ fn free_inode(
     return Err(FsError::InvalidInode());
   };
 
-  let allocated = bitmap_get(context, backend, device, sb.inode_bitmap_start, inode_index).try;
+  let allocated = bitmap_get(info, read, write, device, sb.inode_bitmap_start, inode_index).try;
 
   if !allocated {
     return Err(FsError::DoubleFree());
   };
 
-  bitmap_set(context, backend, device, sb.inode_bitmap_start, inode_index, false).try;
+  bitmap_set(info, read, write, device, sb.inode_bitmap_start, inode_index, false).try;
 
   sb.free_inodes += 1;
   Ok(())
@@ -465,10 +598,16 @@ fn empty_directory_entry() -> DirEntry {
   DirEntry({ inode: 0, name: "" })
 }
 
-fn read_directory_entry(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn read_directory_entry[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   directory: Inode,
   entry_index: N32,
 ) -> Result[DirEntry, FsError] {
@@ -486,7 +625,7 @@ fn read_directory_entry(
     return Err(FsError::InvalidDirEntry());
   };
 
-  let words = read_fs_block(context, backend, device, data_block).try;
+  let words = read_fs_block(info, read, write, device, data_block).try;
 
   let i = 0;
   let entry_words = Array::from_fn(DIRECTORY_ENTRY_WORDS, fn* () {
@@ -505,10 +644,16 @@ fn read_directory_entry(
   Ok(DirEntry({ inode: entry_words.get(0).assume(), name: decode_name(name_words).try }))
 }
 
-fn write_directory_entry(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn write_directory_entry[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   directory: Inode,
   entry_index: N32,
   entry: DirEntry,
@@ -527,7 +672,7 @@ fn write_directory_entry(
     return Err(FsError::InvalidDirEntry());
   };
 
-  let words = read_fs_block(context, backend, device, data_block).try;
+  let words = read_fs_block(info, read, write, device, data_block).try;
 
   words.at(entry_offset).assume().* = entry.inode;
 
@@ -539,13 +684,19 @@ fn write_directory_entry(
     i += 1;
   };
 
-  write_fs_block(context, backend, device, data_block, words)
+  write_fs_block(info, read, write, device, data_block, words)
 }
 
-fn find_directory_entry(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn find_directory_entry[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   directory: Inode,
   name: String,
 ) -> Result[DirEntry, FsError] {
@@ -557,7 +708,7 @@ fn find_directory_entry(
   let count = directory.size / 64;
 
   while index < count {
-    let entry = read_directory_entry(context, backend, device, directory, index).try;
+    let entry = read_directory_entry(info, read, write, device, directory, index).try;
 
     if entry.inode != 0 {
       if name == entry.name {
@@ -571,10 +722,16 @@ fn find_directory_entry(
   Err(FsError::NotFound())
 }
 
-fn insert_directory_entry(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn insert_directory_entry[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   sb: &Superblock,
   &directory: &Inode,
   name: String,
@@ -588,7 +745,7 @@ fn insert_directory_entry(
   let free_slot: N32 = 0;
 
   while index < count {
-    let entry = read_directory_entry(context, backend, device, directory, index).try;
+    let entry = read_directory_entry(info, read, write, device, directory, index).try;
 
     if entry.inode == 0 {
       if !found_free {
@@ -605,7 +762,7 @@ fn insert_directory_entry(
   };
 
   if found_free {
-    write_directory_entry(context, backend, device, directory, free_slot, DirEntry({
+    write_directory_entry(info, read, write, device, directory, free_slot, DirEntry({
       inode: inode_index,
       name,
     })).try;
@@ -620,13 +777,13 @@ fn insert_directory_entry(
   };
 
   if directory.direct_blocks.get(new_block_index).assume() == 0 {
-    let new_block = allocate_block(context, backend, device, sb).try;
-    clear_fs_block(context, backend, device, new_block).try;
+    let new_block = allocate_block(info, read, write, device, sb).try;
+    clear_fs_block(info, read, write, device, new_block).try;
 
     directory.direct_blocks.at(new_block_index).assume().* = new_block;
   };
 
-  write_directory_entry(context, backend, device, directory, count, DirEntry({
+  write_directory_entry(info, read, write, device, directory, count, DirEntry({
     inode: inode_index,
     name,
   })).try;
@@ -635,20 +792,26 @@ fn insert_directory_entry(
   Ok(())
 }
 
-fn remove_directory_entry(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn remove_directory_entry[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &directory: &Inode,
   name: String,
 ) -> Result[N32, FsError] {
   let entry_count = directory.size / 64;
 
   for i in 0..entry_count {
-    let entry = read_directory_entry(context, backend, device, directory, i).try;
+    let entry = read_directory_entry(info, read, write, device, directory, i).try;
 
     if entry.inode != 0 and entry.name == name {
-      write_directory_entry(context, backend, device, directory, i, empty_directory_entry()).try;
+      write_directory_entry(info, read, write, device, directory, i, empty_directory_entry()).try;
 
       return Ok(entry.inode);
     }
@@ -657,10 +820,16 @@ fn remove_directory_entry(
   Err(FsError::NotFound())
 }
 
-fn read_directory(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn read_directory[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   directory: Inode,
 ) -> Result[Array[DirEntry], FsError] {
   if directory.object_type != OBJECT_TYPE_DIRECTORY {
@@ -672,7 +841,7 @@ fn read_directory(
   let entry_count = directory.size / 64;
 
   for i in 0..entry_count {
-    let entry = read_directory_entry(context, backend, device, directory, i).try;
+    let entry = read_directory_entry(info, read, write, device, directory, i).try;
 
     if entry.inode != 0 {
       entries.push_back(entry);
@@ -682,10 +851,16 @@ fn read_directory(
   Ok(entries)
 }
 
-fn read_file_data(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn read_file_data[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   inode: Inode,
   offset: N32,
   length: N32,
@@ -715,7 +890,7 @@ fn read_file_data(
       return Err(FsError::CorruptInode());
     };
 
-    let words = read_fs_block(context, backend, device, data_block).try;
+    let words = read_fs_block(info, read, write, device, data_block).try;
 
     let block_end = (block_index + 1) * FS_BLOCK_BYTES;
     let stop = if end < block_end { end } else { block_end };
@@ -733,10 +908,16 @@ fn read_file_data(
   Ok(output)
 }
 
-fn write_file_data(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn write_file_data[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &sb: &Superblock,
   &inode: &Inode,
   offset: N32,
@@ -783,13 +964,13 @@ fn write_file_data(
     let data_block = inode.direct_blocks.get(block_index).assume();
 
     if data_block == 0 {
-      data_block = allocate_block(context, backend, device, &sb).try;
-      clear_fs_block(context, backend, device, data_block).try;
+      data_block = allocate_block(info, read, write, device, &sb).try;
+      clear_fs_block(info, read, write, device, data_block).try;
 
       inode.direct_blocks.at(block_index).assume().* = data_block;
     };
 
-    let words = read_fs_block(context, backend, device, data_block).try;
+    let words = read_fs_block(info, read, write, device, data_block).try;
 
     let block_end = (block_index + 1) * FS_BLOCK_BYTES;
     let stop = if end < block_end { end } else { block_end };
@@ -809,7 +990,7 @@ fn write_file_data(
       i += 1;
     };
 
-    write_fs_block(context, backend, device, data_block, words).try;
+    write_fs_block(info, read, write, device, data_block, words).try;
   };
 
   if end > inode.size {
@@ -864,10 +1045,16 @@ fn calculate_layout(total_blocks: N32) -> Result[Superblock, FsError] {
   }))
 }
 
-fn format_device(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn format_device[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   device_block_count: N32,
   device_block_size: N32,
 ) -> Result[Superblock, FsError] {
@@ -886,7 +1073,7 @@ fn format_device(
   // Clear all metadata blocks.
   let block: N32 = 0;
   while block < sb.data_start {
-    clear_fs_block(context, backend, device, block).try;
+    clear_fs_block(info, read, write, device, block).try;
     block += 1;
   };
 
@@ -904,14 +1091,14 @@ fn format_device(
       bit += 1;
     };
 
-    write_fs_block(context, backend, device, sb.block_bitmap_start + bm, words).try;
+    write_fs_block(info, read, write, device, sb.block_bitmap_start + bm, words).try;
     bm += 1;
   };
 
   // Reserve inode 0 and root inode 1.
-  bitmap_set(context, backend, device, sb.inode_bitmap_start, 0, true).try;
+  bitmap_set(info, read, write, device, sb.inode_bitmap_start, 0, true).try;
 
-  bitmap_set(context, backend, device, sb.inode_bitmap_start, ROOT_INODE, true).try;
+  bitmap_set(info, read, write, device, sb.inode_bitmap_start, ROOT_INODE, true).try;
 
   // Create an empty root directory.
   let root = Inode({
@@ -920,9 +1107,9 @@ fn format_device(
     direct_blocks: Array::new(DIRECT_BLOCK_COUNT, 0),
   });
 
-  write_inode(context, backend, device, sb, ROOT_INODE, root).try;
+  write_inode(info, read, write, device, sb, ROOT_INODE, root).try;
 
-  write_superblock(context, backend, device, sb).try;
+  write_superblock(info, read, write, device, sb).try;
 
   Ok(sb)
 }
@@ -978,21 +1165,27 @@ fn inode_is_file(&inode: &Inode) -> Bool {
   inode.object_type == OBJECT_TYPE_FILE
 }
 
-fn create_file(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn create_file[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &sb: &Superblock,
   parent_index: N32,
   name: String,
 ) -> Result[N32, FsError] {
-  let parent = read_inode(context, backend, device, sb, parent_index).try;
+  let parent = read_inode(info, read, write, device, sb, parent_index).try;
 
   if !inode_is_directory(&parent) {
     return Err(FsError::NotDirectory());
   }
 
-  let inode_index = allocate_inode(context, backend, device, &sb).try;
+  let inode_index = allocate_inode(info, read, write, device, &sb).try;
 
   let inode = Inode({
     object_type: OBJECT_TYPE_FILE,
@@ -1000,18 +1193,18 @@ fn create_file(
     direct_blocks: Array::new(DIRECT_BLOCK_COUNT, 0),
   });
 
-  match write_inode(context, backend, device, sb, inode_index, inode) {
+  match write_inode(info, read, write, device, sb, inode_index, inode) {
     Ok(()) {}
     Err(error) {
-      free_inode(context, backend, device, &sb, inode_index).try;
+      free_inode(info, read, write, device, &sb, inode_index).try;
       return Err(error);
     }
   }
 
-  match insert_directory_entry(context, backend, device, &sb, &parent, name, inode_index) {
-    Ok(()) { write_inode(context, backend, device, sb, parent_index, parent).try; }
+  match insert_directory_entry(info, read, write, device, &sb, &parent, name, inode_index) {
+    Ok(()) { write_inode(info, read, write, device, sb, parent_index, parent).try; }
     Err(error) {
-      free_inode(context, backend, device, &sb, inode_index).try;
+      free_inode(info, read, write, device, &sb, inode_index).try;
       return Err(error);
     }
   }
@@ -1019,21 +1212,27 @@ fn create_file(
   Ok(inode_index)
 }
 
-fn create_directory(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn create_directory[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &sb: &Superblock,
   parent_index: N32,
   name: String,
 ) -> Result[N32, FsError] {
-  let parent = read_inode(context, backend, device, sb, parent_index).try;
+  let parent = read_inode(info, read, write, device, sb, parent_index).try;
 
   if !inode_is_directory(&parent) {
     return Err(FsError::NotDirectory());
   }
 
-  let inode_index = allocate_inode(context, backend, device, &sb).try;
+  let inode_index = allocate_inode(info, read, write, device, &sb).try;
 
   let inode = Inode({
     object_type: OBJECT_TYPE_DIRECTORY,
@@ -1041,18 +1240,18 @@ fn create_directory(
     direct_blocks: Array::new(DIRECT_BLOCK_COUNT, 0),
   });
 
-  match write_inode(context, backend, device, sb, inode_index, inode) {
+  match write_inode(info, read, write, device, sb, inode_index, inode) {
     Ok(()) {}
     Err(error) {
-      free_inode(context, backend, device, &sb, inode_index).try;
+      free_inode(info, read, write, device, &sb, inode_index).try;
       return Err(error);
     }
   }
 
-  match insert_directory_entry(context, backend, device, &sb, &parent, name, inode_index) {
-    Ok(()) { write_inode(context, backend, device, sb, parent_index, parent).try; }
+  match insert_directory_entry(info, read, write, device, &sb, &parent, name, inode_index) {
+    Ok(()) { write_inode(info, read, write, device, sb, parent_index, parent).try; }
     Err(error) {
-      free_inode(context, backend, device, &sb, inode_index).try;
+      free_inode(info, read, write, device, &sb, inode_index).try;
       return Err(error);
     }
   }
@@ -1060,83 +1259,95 @@ fn create_directory(
   Ok(inode_index)
 }
 
-fn remove_file(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn remove_file[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &sb: &Superblock,
   parent_index: N32,
   name: String,
 ) -> Result[(), FsError] {
-  let parent = read_inode(context, backend, device, sb, parent_index).try;
+  let parent = read_inode(info, read, write, device, sb, parent_index).try;
 
   if !inode_is_directory(&parent) {
     return Err(FsError::NotDirectory());
   }
 
-  let entry = find_directory_entry(context, backend, device, parent, name).try;
+  let entry = find_directory_entry(info, read, write, device, parent, name).try;
   let inode_index = entry.inode;
 
-  let inode = read_inode(context, backend, device, sb, inode_index).try;
+  let inode = read_inode(info, read, write, device, sb, inode_index).try;
 
   if !inode_is_file(&inode) {
     return Err(FsError::NotFile());
   }
 
-  remove_directory_entry(context, backend, device, &parent, name).try;
+  remove_directory_entry(info, read, write, device, &parent, name).try;
 
   for i in 0..DIRECT_BLOCK_COUNT {
     let block = inode.direct_blocks.get(i).assume();
 
     if block != 0 {
-      free_block(context, backend, device, &sb, block).try;
+      free_block(info, read, write, device, &sb, block).try;
     }
   }
 
-  free_inode(context, backend, device, &sb, inode_index).try;
+  free_inode(info, read, write, device, &sb, inode_index).try;
 
   Ok(())
 }
 
-fn remove_directory(
-  context: &KernelContext,
-  backend: &BlockDeviceBackend_,
-  device: N32,
+fn remove_directory[
+  I*, R*, W*;
+  fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+  fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+  fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+](
+  info: I,
+  read: R,
+  write: W,
+  device: BlockDeviceHandle,
   &sb: &Superblock,
   parent_index: N32,
   name: String,
 ) -> Result[(), FsError] {
-  let parent = read_inode(context, backend, device, sb, parent_index).try;
+  let parent = read_inode(info, read, write, device, sb, parent_index).try;
 
   if !inode_is_directory(&parent) {
     return Err(FsError::NotDirectory());
   }
 
-  let entry = find_directory_entry(context, backend, device, parent, name).try;
+  let entry = find_directory_entry(info, read, write, device, parent, name).try;
 
-  let inode = read_inode(context, backend, device, sb, entry.inode).try;
+  let inode = read_inode(info, read, write, device, sb, entry.inode).try;
 
   if !inode_is_directory(&inode) {
     return Err(FsError::NotDirectory());
   }
 
-  let contents = read_directory(context, backend, device, inode).try;
+  let contents = read_directory(info, read, write, device, inode).try;
 
   if contents.len() != 0 {
     return Err(FsError::DirectoryNotEmpty());
   }
 
-  remove_directory_entry(context, backend, device, &parent, name).try;
+  remove_directory_entry(info, read, write, device, &parent, name).try;
 
   for i in 0..DIRECT_BLOCK_COUNT {
     let block = inode.direct_blocks.get(i).assume();
 
     if block != 0 {
-      free_block(context, backend, device, &sb, block).try;
+      free_block(info, read, write, device, &sb, block).try;
     }
   }
 
-  free_inode(context, backend, device, &sb, entry.inode).try;
+  free_inode(info, read, write, device, &sb, entry.inode).try;
 
   Ok(())
 }
@@ -1147,15 +1358,24 @@ pub mod CanopyFs {
       "CanopyFS"
     }
 
-    fn format[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
-      &self: &CanopyFs,
-      context: &KernelContext,
+    fn format[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
+      self: &CanopyFs,
+      info: I,
+      read: R,
+      write: W,
       device: BlockDeviceHandle,
-      backends: B,
       block_size: N32,
     ) -> Result[(), FsError] {
-      let backend = backends(&device.backend);
-      let block_count = get_device_block_count(context, backend, device.index);
+      let block_count = info(device)
+        .map_err(fn? (err) { FsError::BlockDeviceError(err) })
+        .try
+        .block_count
+      ;
 
       if block_size == 0 {
         return Err(FsError::UnsupportedBlockSize());
@@ -1165,58 +1385,69 @@ pub mod CanopyFs {
         return Err(FsError::DeviceTooSmall());
       }
 
-      format_device(context, backend, device.index, block_count, block_size).try;
+      format_device(info, read, write, device, block_count, block_size).try;
 
       Ok(())
     }
 
-    fn mount[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn mount[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
+      info: I,
+      read: R,
+      write: W,
       device: BlockDeviceHandle,
-      backends: B,
     ) -> Result[FsInstanceHandle, FsError] {
-      let backend = backends(&device.backend);
+      let superblock = read_superblock(info, read, write, device).try;
 
-      let superblock = read_superblock(context, backend, device.index).try;
+      let device_info = info(device).map_err(fn? (err) { FsError::BlockDeviceError(err) }).try;
 
-      let block_count = get_device_block_count(context, backend, device.index);
-      let block_size = get_device_block_size(context, backend, device.index);
-
-      validate_superblock(superblock, block_count, block_size).try;
+      validate_superblock(superblock, device_info.block_count, device_info.block_size).try;
 
       let instance = Instance({ device, superblock });
 
       Ok(FsInstanceHandle(self.instances.insert(instance)))
     }
 
-    fn unmount[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn unmount[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      instance: FsInstanceHandle,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
+      instance_handle: FsInstanceHandle,
     ) -> Result[(), FsError] {
-      let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
+      let &instance = self.instances.at(instance_handle!).assume();
 
-      write_superblock(context, backend, instance.device.index, instance.superblock).try;
-
-      // TODO: Remove the instance from the GenArray using its
-      // supported removal operation.
+      write_superblock(info, read, write, instance.device, instance.superblock).try;
+      GenArray::remove(&self.instances, instance_handle!);
 
       Ok(())
     }
 
-    fn root[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn root[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
     ) -> Result[FsObject, FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
-      let inode = read_inode(context, backend, instance.device.index, instance.superblock, 1).try;
+      let inode = read_inode(info, read, write, instance.device, instance.superblock, 1).try;
 
       if !inode_is_directory(&inode) {
         return Err(FsError::InvalidSuperblock());
@@ -1225,216 +1456,250 @@ pub mod CanopyFs {
       Ok(FsObject({ index: 1 }))
     }
 
-    fn lookup[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn lookup[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       object: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       let parent = read_inode(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         instance.superblock,
         object.index,
       ).try;
 
-      let entry = find_directory_entry(context, backend, instance.device.index, parent, name).try;
+      let entry = find_directory_entry(info, read, write, instance.device, parent, name).try;
 
       Ok(FsObject({ index: entry.inode }))
     }
 
-    fn create[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn create[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       parent: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       let inode_index = create_file(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         &instance.superblock,
         parent.index,
         name,
       ).try;
 
-      write_superblock(context, backend, instance.device.index, instance.superblock).try;
+      write_superblock(info, read, write, instance.device, instance.superblock).try;
 
       Ok(FsObject({ index: inode_index }))
     }
 
-    fn mkdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn mkdir[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       parent: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       let inode_index = create_directory(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         &instance.superblock,
         parent.index,
         name,
       ).try;
 
-      write_superblock(context, backend, instance.device.index, instance.superblock).try;
+      write_superblock(info, read, write, instance.device, instance.superblock).try;
 
       Ok(FsObject({ index: inode_index }))
     }
 
-    fn remove[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn remove[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       parent: FsObject,
       name: String,
     ) -> Result[(), FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
-      remove_file(
-        context,
-        backend,
-        instance.device.index,
-        &instance.superblock,
-        parent.index,
-        name,
-      ).try;
+      remove_file(info, read, write, instance.device, &instance.superblock, parent.index, name).try;
 
-      write_superblock(context, backend, instance.device.index, instance.superblock).try;
+      write_superblock(info, read, write, instance.device, instance.superblock).try;
 
       Ok(())
     }
 
-    fn rmdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn rmdir[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       parent: FsObject,
       name: String,
     ) -> Result[(), FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       remove_directory(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         &instance.superblock,
         parent.index,
         name,
       ).try;
 
-      write_superblock(context, backend, instance.device.index, instance.superblock).try;
+      write_superblock(info, read, write, instance.device, instance.superblock).try;
 
       Ok(())
     }
 
-    fn read[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn read[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       object: FsObject,
       offset: N32,
       length: N32,
     ) -> Result[Array[N32], FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       let inode = read_inode(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         instance.superblock,
         object.index,
       ).try;
 
-      read_file_data(context, backend, instance.device.index, inode, offset, length)
+      read_file_data(info, read, write, instance.device, inode, offset, length)
     }
 
-    fn write[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn write[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       object: FsObject,
       offset: N32,
       data: Array[N32],
     ) -> Result[N32, FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       let inode = read_inode(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         instance.superblock,
         object.index,
       ).try;
 
       let written = write_file_data(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         &instance.superblock,
         &inode,
         offset,
         data,
       ).try;
 
-      write_inode(
-        context,
-        backend,
-        instance.device.index,
-        instance.superblock,
-        object.index,
-        inode,
-      ).try;
+      write_inode(info, read, write, instance.device, instance.superblock, object.index, inode).try;
 
-      write_superblock(context, backend, instance.device.index, instance.superblock).try;
+      write_superblock(info, read, write, instance.device, instance.superblock).try;
 
       Ok(written)
     }
 
-    fn readdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn readdir[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       dir: FsObject,
     ) -> Result[Array[FsDirEntry], FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       let inode = read_inode(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         instance.superblock,
         dir.index,
       ).try;
 
-      let entries = read_directory(context, backend, instance.device.index, inode).try as List;
+      let entries = read_directory(info, read, write, instance.device, inode).try as List;
 
       let entries_mapped: Array[FsDirEntry] = Array::empty;
       for entry: DirEntry in entries {
@@ -1447,20 +1712,26 @@ pub mod CanopyFs {
       Ok(entries_mapped)
     }
 
-    fn info[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+    fn info[
+      I*, R*, W*;
+      fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+      fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+      fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+    ](
       &self: &CanopyFs,
-      context: &KernelContext,
-      backends: B,
+      info: I,
+      read: R,
+      write: W,
       instance: FsInstanceHandle,
       object: FsObject,
     ) -> Result[FsObjectInfo, FsError] {
       let &instance = self.instances.at(instance!).assume();
-      let backend = backends(&instance.device.backend);
 
       let inode = read_inode(
-        context,
-        backend,
-        instance.device.index,
+        info,
+        read,
+        write,
+        instance.device,
         instance.superblock,
         object.index,
       ).try;

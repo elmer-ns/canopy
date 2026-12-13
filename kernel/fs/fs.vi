@@ -3,9 +3,17 @@ use #root::{data::Array, ops::Range};
 use disk::DiskId;
 use lib::generational::GenArray::{GenArray, GenIndex};
 use canopyfs::CanopyFs;
+use block_device::{
+  BlockDeviceBackendHandle,
+  BlockDeviceBackend_,
+  BlockDeviceError,
+  BlockDeviceHandle,
+  BlockDeviceInfo,
+};
 
 pub mod disk;
 pub mod canopyfs;
+pub mod block_device;
 
 pub enum* FsError {
   InvalidSuperblock(),
@@ -29,6 +37,7 @@ pub enum* FsError {
   NotDirectory(),
   DirectoryNotEmpty(),
   AlreadyExists(),
+  BlockDeviceError(block_device::BlockDeviceError),
 }
 
 pub struct* FsInstanceHandle(GenIndex);
@@ -36,112 +45,178 @@ pub struct* FsInstanceHandle(GenIndex);
 pub trait[T] FsTy {
   fn .name(self: &T) -> String;
 
-  fn .format[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .format[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
+    info: I,
+    read: R,
+    write: W,
     device: BlockDeviceHandle,
-    backends: B,
     block_size: N32,
   ) -> Result[(), FsError];
 
-  fn .mount[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .mount[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
+    info: I,
+    read: R,
+    write: W,
     device: BlockDeviceHandle,
-    backends: B,
   ) -> Result[FsInstanceHandle, FsError];
 
-  fn .unmount[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
-    self: &T,
-    context: &KernelContext,
-    instance: FsInstanceHandle,
-    backends: B,
-  ) -> Result[(), FsError];
+  fn .unmount[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](self: &T, info: I, read: R, write: W, instance: FsInstanceHandle) -> Result[(), FsError];
 
-  fn .root[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
-    self: &T,
-    context: &KernelContext,
-    backends: B,
-    instance: FsInstanceHandle,
-  ) -> Result[FsObject, FsError];
+  fn .root[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](self: &T, info: I, read: R, write: W, instance: FsInstanceHandle) -> Result[FsObject, FsError];
 
-  fn .lookup[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .lookup[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     object: FsObject,
     name: String,
   ) -> Result[FsObject, FsError];
 
-  fn .create[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .create[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     parent: FsObject,
     name: String,
   ) -> Result[FsObject, FsError];
 
-  fn .mkdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .mkdir[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     parent: FsObject,
     name: String,
   ) -> Result[FsObject, FsError];
 
-  fn .remove[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .remove[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     parent: FsObject,
     name: String,
   ) -> Result[(), FsError];
 
-  fn .rmdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .rmdir[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     parent: FsObject,
     name: String,
   ) -> Result[(), FsError];
 
-  fn .read[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .read[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     object: FsObject,
     offset: N32,
     length: N32,
   ) -> Result[Array[N32], FsError];
 
-  fn .write[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .write[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     object: FsObject,
     offset: N32,
     data: Array[N32],
   ) -> Result[N32, FsError];
 
-  fn .readdir[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .readdir[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     dir: FsObject,
   ) -> Result[Array[FsDirEntry], FsError];
 
-  fn .info[B*; fn B(&BlockDeviceBackendHandle) -> &BlockDeviceBackend_](
+  fn .info[
+    I*, R*, W*;
+    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(BlockDeviceHandle, N32) -> Result[List[N32], BlockDeviceError],
+    fn W(BlockDeviceHandle, N32, List[N32]) -> Result[(), BlockDeviceError]
+  ](
     self: &T,
-    context: &KernelContext,
-    backends: B,
+    info: I,
+    read: R,
+    write: W,
     instance: FsInstanceHandle,
     object: FsObject,
   ) -> Result[FsObjectInfo, FsError];
@@ -163,116 +238,3 @@ pub enum* FsObjectTy {
 pub struct* FsDirEntry({ name: String, object: FsObject });
 
 pub struct* FsObjectInfo({ ty: FsObjectTy, size: N32 });
-
-pub struct BlockDeviceBackends(Array[BlockDeviceBackend_]);
-
-pub mod BlockDeviceBackends {
-  pub fn register_backend(
-    &BlockDeviceBackends(backends): &BlockDeviceBackends,
-    backend: BlockDeviceBackend_,
-  ) -> BlockDeviceBackendHandle {
-    let index = backends.len();
-    backends.push_back(backend);
-
-    BlockDeviceBackendHandle(index)
-  }
-}
-
-pub enum BlockDeviceError {}
-
-pub struct* BlockDeviceHandle({ backend: BlockDeviceBackendHandle, index: N32 });
-
-pub struct* BlockDeviceInfo(pub { block_size: N32, block_count: N32 });
-
-pub trait[T] BlockDeviceBackend {
-  fn .info(
-    &self: &T,
-    context: &KernelContext,
-    device: N32,
-  ) -> Result[BlockDeviceInfo, BlockDeviceError];
-  fn .write(
-    &self: &T,
-    context: &KernelContext,
-    device: N32,
-    block: N32,
-    data: List[N32],
-  ) -> Result[(), BlockDeviceError];
-  fn .read(
-    &self: &T,
-    context: &KernelContext,
-    device: N32,
-    block: N32,
-  ) -> Result[List[N32], BlockDeviceError];
-}
-
-pub enum BlockDeviceBackend_ {
-  IoHostFileDisk_(IoHostFileDisk),
-}
-
-pub mod BlockDeviceBackend_ {
-  pub impl : BlockDeviceBackend[BlockDeviceBackend_] {
-    fn info(
-      self: &BlockDeviceBackend_,
-      context: &KernelContext,
-      device: N32,
-    ) -> Result[BlockDeviceInfo, BlockDeviceError] {
-      match self {
-        &BlockDeviceBackend_::IoHostFileDisk_(*backend) {
-          BlockDeviceBackend::info(backend, context, device)
-        }
-      }
-    }
-    fn write(
-      self: &BlockDeviceBackend_,
-      context: &KernelContext,
-      device: N32,
-      block: N32,
-      data: List[N32],
-    ) -> Result[(), BlockDeviceError] {
-      match self {
-        &BlockDeviceBackend_::IoHostFileDisk_(*backend) {
-          BlockDeviceBackend::write(backend, context, device, block, data)
-        }
-      }
-    }
-    fn read(
-      self: &BlockDeviceBackend_,
-      context: &KernelContext,
-      device: N32,
-      block: N32,
-    ) -> Result[List[N32], BlockDeviceError] {
-      match self {
-        &BlockDeviceBackend_::IoHostFileDisk_(*backend) {
-          BlockDeviceBackend::read(backend, context, device, block)
-        }
-      }
-    }
-  }
-}
-
-pub struct IoHostFileDisk();
-
-pub mod IoHostFileDisk {
-  pub impl : BlockDeviceBackend[IoHostFileDisk] {
-    fn info(
-      &self: &IoHostFileDisk,
-      context: &KernelContext,
-      device: N32,
-    ) -> Result[BlockDeviceInfo, BlockDeviceError] {}
-    fn write(
-      &self: &IoHostFileDisk,
-      context: &KernelContext,
-      device: N32,
-      block: N32,
-      data: List[N32],
-    ) -> Result[(), BlockDeviceError] {}
-    fn read(
-      &self: &IoHostFileDisk,
-      context: &KernelContext,
-      device: N32,
-      block: N32,
-    ) -> Result[List[N32], BlockDeviceError] {}
-  }
-}
-
-pub struct* BlockDeviceBackendHandle(N32);

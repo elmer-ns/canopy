@@ -23,7 +23,7 @@ pub struct* ProcessId(GenIndex);
 pub mod ProcessId {
   pub impl : Cast[ProcessId, String] {
     fn cast(ProcessId(index): ProcessId) -> String {
-      "{index.index()}v{index.generation()}"
+      "{index.index}v{index.generation}"
     }
   }
 }
