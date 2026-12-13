@@ -30,14 +30,14 @@ pub mod IO {
     safe $ivy { ${io} = vi:ext#2[root:io:print_char](${char} ${~io}) }
   }
 
-  pub fn .print_bytes(&io: &IO, bytes: List[N32]) {
+  pub fn .print_bytes(&io: &IO, bytes: List[N8]) {
     for byte in bytes {
       io.print_byte(byte);
     }
   }
 
-  pub fn .print_byte(&io: &IO, byte: N32) {
-    safe $ivy { ${io} = vi:ext#2[root:io:print_byte](${byte} ${~io}) }
+  pub fn .print_byte(&io: &IO, byte: N8) {
+    safe $ivy { ${io} = vi:ext#2[root:io:print_byte](${byte as N32} ${~io}) }
   }
 
   /// Flushes any buffered output to stdout.

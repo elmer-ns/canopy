@@ -1,0 +1,103 @@
+
+use ops::{
+  Cast,
+  arithmetic::{Add, Div, Mul, Rem, Sub},
+  bitwise::{BitAnd, BitOr, BitXor, Not, Shl, Shr},
+};
+
+#[impl(Eq, Ord)]
+pub struct* N8(N32);
+
+pub mod N8 {
+  pub const maximum: N8 = N8(0xff);
+
+  pub impl from_n32: Cast[N32, N8] {
+    fn cast(val: N32) -> N8 {
+      N8(val & 0xff)
+    }
+  }
+
+  pub impl to_n32: Cast[N8, N32] {
+    fn cast(val: N8) -> N32 {
+      val!
+    }
+  }
+
+  pub impl : Add[N8, N8, N8] {
+    fn add(N8(a): N8, N8(b): N8) -> N8 {
+      (a + b) as N8
+    }
+  }
+
+  pub impl : Sub[N8, N8, N8] {
+    fn sub(N8(a): N8, N8(b): N8) -> N8 {
+      (a - b) as N8
+    }
+  }
+
+  pub impl : Mul[N8, N8, N8] {
+    fn mul(N8(a): N8, N8(b): N8) -> N8 {
+      (a * b) as N8
+    }
+  }
+
+  pub impl : Div[N8, N8, N8] {
+    fn div(N8(a): N8, N8(b): N8) -> N8 {
+      (a / b) as N8
+    }
+  }
+
+  pub impl : Rem[N8, N8, N8] {
+    fn rem(N8(a): N8, N8(b): N8) -> N8 {
+      (a % b) as N8
+    }
+  }
+
+  pub impl : BitAnd[N8, N8, N8] {
+    fn bit_and(N8(a): N8, N8(b): N8) -> N8 {
+      (a & b) as N8
+    }
+  }
+
+  pub impl : BitOr[N8, N8, N8] {
+    fn bit_or(N8(a): N8, N8(b): N8) -> N8 {
+      (a | b) as N8
+    }
+  }
+
+  pub impl : BitXor[N8, N8, N8] {
+    fn bit_xor(N8(a): N8, N8(b): N8) -> N8 {
+      (a ^ b) as N8
+    }
+  }
+
+  pub impl : Shl[N8, N8, N8] {
+    fn shl(N8(a): N8, N8(b): N8) -> N8 {
+      (a << (b & 0x7)) as N8
+    }
+  }
+
+  pub impl : Shr[N8, N8, N8] {
+    fn shr(N8(a): N8, N8(b): N8) -> N8 {
+      (a >> (b & 0x7)) as N8
+    }
+  }
+
+  pub impl : Not[N8, N8] {
+    fn not(N8(a): N8) -> N8 {
+      (!a) as N8
+    }
+  }
+
+  pub impl to_string: Cast[N8, String] {
+    fn cast(N8(n): N8) -> String {
+      n as String
+    }
+  }
+
+  pub impl : Show[N8] {
+    fn show(&n: &N8) -> Show {
+      Show::Literal("{n}")
+    }
+  }
+}

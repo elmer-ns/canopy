@@ -1,4 +1,5 @@
 
+pub mod N8;
 pub mod N32;
 pub mod N64;
 pub mod Nat;

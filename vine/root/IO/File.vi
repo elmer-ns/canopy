@@ -30,7 +30,7 @@ pub mod File {
   }
 
   /// Reads all remaining bytes in the file into a list of bytes.
-  pub fn .read_bytes(&self: &File, &io: &IO) -> Result[List[N32], Error] {
+  pub fn .read_bytes(&self: &File, &io: &IO) -> Result[List[N8], Error] {
     let bytes = [];
 
     while self.read_byte(&io).try is Some(char) {
@@ -41,12 +41,12 @@ pub mod File {
   }
 
   /// Reads the next byte in the file, returning `None()` on EOF.
-  pub fn .read_byte(&self: &File, &io: &IO) -> Result[Option[N32], Error] {
+  pub fn .read_byte(&self: &File, &io: &IO) -> Result[Option[N8], Error] {
     let result: Ext = safe $ivy {
       ${io} = vi:ext#2[root:io:file:read_byte](${self} ^ ${~io} ${~self})
     };
     let byte = (result as Result[N32, Error]).try;
-    Ok(if byte == N32::maximum { None() } else { Some(byte) })
+    Ok(if byte == N32::maximum { None() } else { Some(byte as N8) })
   }
 
   /// Reads all remaining data in the file into a `String`.
@@ -72,7 +72,7 @@ pub mod File {
   }
 
   /// Writes the list of bytes into the file.
-  pub fn .write_bytes(&self: &File, &io: &IO, bytes: List[N32]) -> Result[(), Error] {
+  pub fn .write_bytes(&self: &File, &io: &IO, bytes: List[N8]) -> Result[(), Error] {
     for byte in bytes {
       self.write_byte(&io, byte).try;
     }
@@ -81,9 +81,9 @@ pub mod File {
   }
 
   /// Writes a byte to the file.
-  pub fn .write_byte(&self: &File, &io: &IO, byte: N32) -> Result[(), Error] {
+  pub fn .write_byte(&self: &File, &io: &IO, byte: N8) -> Result[(), Error] {
     let result: Ext = safe $ivy {
-      ${io} = vi:ext#3[root:io:file:write_byte](${self} ${byte} ^ ${~io} ${~self})
+      ${io} = vi:ext#3[root:io:file:write_byte](${self} ${byte as N32} ^ ${~io} ${~self})
     };
     result as Result[(), Error]
   }
