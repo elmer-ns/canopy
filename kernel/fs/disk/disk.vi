@@ -27,7 +27,7 @@ pub mod DiskController {
       .disks
       .iter()
       .map(fn* ((_, GenIndex(index))) { index })
-      .collect()
+      .collect[List[{ index: N32, generation: N32 }]]()
     ;
 
     Ok(l)
@@ -36,6 +36,36 @@ pub mod DiskController {
   pub fn info(&self: &DiskController, DiskId(index): DiskId) -> Result[DiskInfo, DiskError] {
     if self.disks.at(GenIndex(index)) is Some(&disk) {
       Ok(DiskInfo({ block_size: disk.block_size, block_count: disk.block_count }))
+    } else {
+      Err(DiskError::NotFound())
+    }
+  }
+
+  pub fn .write_compressed(
+    &self: &DiskController,
+    DiskId(index): DiskId,
+    block: N32,
+    data: List[N32],
+  ) -> Result[(), DiskError] {
+    if self.disks.at(GenIndex(index)) is Some(&disk) {
+      if block >= disk.block_count {
+        return Err(DiskError::OutOfBounds());
+      }
+
+      let block_size = disk.block_size;
+
+      if data.len() != block_size {
+        return Err(DiskError::WrongSize());
+      }
+
+      let words_per_block = DiskDevice::words_per_block(block_size);
+      let offset = block * words_per_block;
+
+      for i in 0..words_per_block {
+        disk.data.at(offset + i).assume().* = data.pop_front().assume();
+      }
+
+      Ok(())
     } else {
       Err(DiskError::NotFound())
     }
@@ -81,6 +111,30 @@ pub mod DiskController {
 
       bytes.slice(0..len)
     })
+  }
+
+  pub fn .write_bytes(
+    &self: &DiskController,
+    id: DiskId,
+    block: N32,
+    bytes: List[N8],
+  ) -> Result[(), DiskError] {
+    let word = 0;
+    let word_len = 0;
+    let data = [];
+
+    for byte in bytes {
+      word |= (byte as N32) << (word_len * 8);
+      word_len += 1;
+
+      if word_len == 4 {
+        data.push_back(word);
+        word = 0;
+        word_len = 0;
+      }
+    }
+
+    self.write_compressed(id, block, data)
   }
 }
 
@@ -175,4 +229,5 @@ pub enum? LoadDiskError {
 pub enum* DiskError {
   NotFound(),
   OutOfBounds(),
+  WrongSize(),
 }
