@@ -11,7 +11,7 @@ pub struct DiskInfo(pub { block_size: N32, block_count: N32 });
 
 pub mod DiskController {
   pub fn new() -> DiskController {
-    DiskController({ disks: GenArray::new() })
+    DiskController({ disks: GenArray::empty })
   }
 
   pub fn .insert(&self: &DiskController, disk: DiskDevice) -> DiskId {

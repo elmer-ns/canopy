@@ -1,5 +1,5 @@
 
-use #root::data::{data, Array};
+use #root::{data::{data, Array}, ops::Cast};
 
 pub struct* GenArray[T]({ slots: Array[Slot[T]], free: List[N32], len: N32 });
 
@@ -7,8 +7,16 @@ pub struct* GenArray[T]({ slots: Array[Slot[T]], free: List[N32], len: N32 });
 pub struct* GenIndex(pub { index: N32, generation: N32 });
 
 pub mod GenArray {
-  pub fn new[T]() -> GenArray[T] {
-    GenArray({ slots: Array::empty, free: List::empty, len: 0 })
+  pub const empty[T]: GenArray[T] = GenArray({ slots: Array::empty, free: List::empty, len: 0 });
+
+  pub impl from_array[T]: Cast[Array[T], GenArray[T]] {
+    fn cast(array: Array[T]) -> GenArray[T] {
+      GenArray({
+        slots: array.map_unordered(fn* (value) { Slot({ generation: 0, value: Some(value) }) }),
+        free: List::empty,
+        len: array.len(),
+      })
+    }
   }
 
   pub fn .insert[T](&self: &GenArray[T], value: T) -> GenIndex {

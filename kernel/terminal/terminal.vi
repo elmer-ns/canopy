@@ -202,7 +202,7 @@ pub struct* Terminals(GenArray[Terminal]);
 
 pub mod Terminals {
   pub fn new() -> Terminals {
-    Terminals(GenArray::new())
+    Terminals(GenArray::empty)
   }
 
   pub fn .create(&self: &Terminals, config: TerminalConfig) -> TerminalId {
