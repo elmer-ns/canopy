@@ -14,6 +14,9 @@ pub fn graft<'r>(path: PathId, lazy: bool) -> impl Register<Rules<'r>> {
     }
     let graft_name = engine.name(node).children[0];
     let Some(graft_net) = engine.get_net(graft_name) else { return false };
+    if engine.free_port_count(graft_net) != engine.ports(node).len() {
+      return false;
+    }
     // We don't want to graft a net before it is fully reduced, otherwise we might
     // end up doing duplicate work.
     if !engine.await_net(graft_net, node) {

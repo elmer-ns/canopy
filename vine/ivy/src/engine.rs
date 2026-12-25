@@ -358,6 +358,10 @@ impl Engine {
     self.net_lookup.get(&name).copied()
   }
 
+  pub fn free_port_count(&self, net: NetId) -> usize {
+    self.ports(self.nets[net].free).len() - 2
+  }
+
   pub fn await_net(&mut self, net: NetId, node: NodeId) -> bool {
     let net = &mut self.nets[net];
     if net.pending == 0 {

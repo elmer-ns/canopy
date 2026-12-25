@@ -179,9 +179,11 @@ pub fn optimizations<'r>(vi: &'r Guide, table: &mut Table) -> impl use<'r> + Reg
       let [pri, content] = engine.remove_node_n(variant);
       let [pri_, ctx] = engine.remove_node_n(match_);
       engine.remove_wire(pri, pri_);
-      let [ctx_, content_] = engine.insert_node_n(net, vi.graft.with_children([graft_name]));
-      engine.link(content, content_);
-      engine.link(ctx, ctx_);
+      let [b_pri, b_ctx, b_content] = engine.insert_node_n::<3>(net, vi.interface.into());
+      engine.link(b_ctx, ctx);
+      engine.link(b_content, content);
+      let [graft] = engine.insert_node_n::<1>(net, vi.graft.with_children([graft_name]));
+      engine.link(b_pri, graft);
       true
     }),
     arithmetic(vi, table),

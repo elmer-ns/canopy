@@ -32,7 +32,7 @@ const SUPERBLOCK_VERSION: N32 = 1;
 const OBJECT_TYPE_DIRECTORY: N32 = 0;
 const OBJECT_TYPE_FILE: N32 = 1;
 
-pub struct CanopyFs({ instances: GenArray[Instance] });
+pub struct* CanopyFs({ instances: GenArray[Instance] });
 
 struct* Instance({ superblock: Superblock });
 
@@ -1383,7 +1383,17 @@ fn remove_directory[
 }
 
 pub mod CanopyFs {
+  pub const empty: CanopyFs = CanopyFs({ instances: GenArray::empty });
+
   pub impl : Filesystem[CanopyFs] {
+    fn cleanup(self: CanopyFs) -> Result[(), (FsError, Filesystem_)] {
+      if self.instances.len() > 0 {
+        return Err((FsError::StillMounted(), Filesystem_::CanopyFs_(self)));
+      }
+
+      Ok(())
+    }
+
     fn name(self: &CanopyFs) -> String {
       "CanopyFS"
     }

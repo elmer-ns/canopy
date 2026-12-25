@@ -44,7 +44,7 @@ use std::{
 };
 
 use ivy::{
-  name::{FromTable, NameId, Table},
+  name::{self, FromTable, NameId, Table},
   net::{FlatNet, TreeNet, TreeNode, Wire},
 };
 
@@ -112,6 +112,11 @@ impl<'ivm> Program<'ivm> {
 
     for (&name, graft) in names.iter().zip(grafts) {
       let net = &nets[&name];
+      for node in &net.nodes {
+        if node.name.path == guide.graft {
+          assert!(node.aux.is_empty(), "non-nilary graft in {:?}", table.show_name_id(name))
+        }
+      }
       let mut net = TreeNet::from_flat(net);
       for (_, node) in &mut net.links {
         if let TreeNode::Node(name, children) = node

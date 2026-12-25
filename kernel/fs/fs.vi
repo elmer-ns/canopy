@@ -1,5 +1,5 @@
 
-use #root::{data::{Array, Map}, ops::Range};
+use #root::{data::{Array, Map}, ops::Range, util::erase};
 use disk::DiskId;
 use lib::generational::GenArray::{GenArray, GenIndex};
 use canopyfs::CanopyFs;
@@ -15,6 +15,7 @@ pub mod disk;
 pub mod canopyfs;
 pub mod block_device;
 
+#[impl(Show)]
 pub enum* FsError {
   Unsupported(),
   InvalidFs(),
@@ -32,12 +33,15 @@ pub enum* FsError {
   DeviceTooSmall(),
   FileTooLarge(),
   InvalidOffset(),
+  StillMounted(),
   BlockDeviceError(block_device::BlockDeviceError),
 }
 
 pub struct* FsInstanceHandle(GenIndex);
 
 pub trait[T] Filesystem {
+  fn .cleanup(self: T) -> Result[(), (FsError, Filesystem_)];
+
   fn .name(self: &T) -> String;
 
   fn .format[
@@ -209,7 +213,19 @@ pub enum Filesystem_ {
 }
 
 pub mod Filesystem_ {
+  pub impl : Show[Filesystem_] {
+    fn show(&self: &Filesystem_) -> Show {
+      Show::Literal(self.name())
+    }
+  }
+
   pub impl : Filesystem[Filesystem_] {
+    fn cleanup(self: Filesystem_) -> Result[(), (FsError, Filesystem_)] {
+      match self {
+        Filesystem_::CanopyFs_(fs) { fs.cleanup() }
+      }
+    }
+
     fn name(self: &Filesystem_) -> String {
       match self {
         &Filesystem_::CanopyFs_(fs) { fs.name() }
@@ -471,6 +487,7 @@ struct Mount(
 struct MountId(GenIndex);
 struct FsId(GenIndex);
 
+#[impl(Show)]
 pub enum* VfsError {
   FsError(fs::FsError),
   FsOutOfBounds(),
@@ -485,7 +502,12 @@ pub struct Vfs(
   }
 );
 
-pub mod Vsf {
+pub mod Vfs {
+  pub fn .try_drop(self: Vfs) -> Option[Vfs] {
+    safe erase(self);
+    None()
+  }
+
   pub fn new[
     I*, R*, W*;
     fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],

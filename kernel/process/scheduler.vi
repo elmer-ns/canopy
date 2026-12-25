@@ -95,8 +95,8 @@ fn write(source: &Source, r: WriteRequest, &context: &KernelContext) -> WriteRes
       let data = data.map(fn* (value: N32) { value as Char });
       let str = String(data);
 
-      context.io.print(str);
-      context.io.flush();
+      context.io.io.print(str);
+      context.io.io.flush();
       Some(WriteResponse::Complete())
     }
   };
@@ -137,7 +137,7 @@ fn update(
 
 // Write IO input
 fn io_write(&context: &KernelContext) {
-  let data = context.io.full_input()!.map(fn* (value: Char) { value as N32 });
+  let data = context.io.io.full_input()!.map(fn* (value: Char) { value as N32 });
 
   if data.len() > 0 {
     write(&Source::IO(), WriteRequest(data), &context);
@@ -149,8 +149,8 @@ fn io_read(&context: &KernelContext) {
   match read(&Target::IO(), ReadRequest(N32::maximum), &context) {
     ReadResponse::Data(data) {
       let data = data.map(fn* (value: N32) { value as Char });
-      context.io.print(String(data));
-      context.io.flush();
+      context.io.io.print(String(data));
+      context.io.io.flush();
     }
     ReadResponse::End() {}
     ReadResponse::Err() {}
@@ -160,7 +160,7 @@ fn io_read(&context: &KernelContext) {
 pub fn run(&context: &KernelContext) {
   log("Running scheduler");
 
-  while context.io.forever() {
+  while context.io.io.forever() {
     let finished = [];
 
     io_write(&context);

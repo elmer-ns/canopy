@@ -5,9 +5,9 @@ use lib::generational::GenArray::{GenArray, GenIndex};
 // Simulated disk controller
 pub struct* DiskController({ disks: GenArray[DiskDevice] });
 
-pub struct DiskId(pub { index: N32, generation: N32 });
+pub struct* DiskId(pub { index: N32, generation: N32 });
 
-pub struct DiskInfo(pub { block_size: N32, block_count: N32 });
+pub struct* DiskInfo(pub { block_size: N32, block_count: N32 });
 
 pub mod DiskController {
   pub fn new() -> DiskController {

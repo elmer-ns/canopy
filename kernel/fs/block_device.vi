@@ -1,10 +1,13 @@
 
 use disk::{DiskError, DiskInfo};
+use #root::util::erase;
 
 pub struct BlockDeviceBackends(Array[BlockDeviceBackend_]);
 
 pub mod BlockDeviceBackends {
-  pub fn register_backend(
+  pub const empty: BlockDeviceBackends = BlockDeviceBackends(Array::empty);
+
+  pub fn .register_backend(
     &BlockDeviceBackends(backends): &BlockDeviceBackends,
     backend: BlockDeviceBackend_,
   ) -> BlockDeviceBackendHandle {
@@ -13,9 +16,23 @@ pub mod BlockDeviceBackends {
 
     BlockDeviceBackendHandle(index)
   }
+
+  pub fn .backend(
+    &BlockDeviceBackends(backends): &BlockDeviceBackends,
+    BlockDeviceBackendHandle(index): BlockDeviceBackendHandle,
+  ) -> Option[&BlockDeviceBackend_] {
+    backends.at(index)
+  }
+
+  pub fn .try_drop(self: BlockDeviceBackends) -> Option[BlockDeviceBackends] {
+    safe erase(self);
+    None()
+  }
 }
 
+#[impl(Show)]
 pub enum* BlockDeviceError {
+  NotFound(),
   DiskError(disk::DiskError),
 }
 
@@ -27,24 +44,24 @@ pub struct* BlockDeviceHandle(pub {
 pub struct* BlockDeviceInfo(pub { block_size: N32, block_count: N32 });
 
 pub trait[T] BlockDeviceBackend {
-  fn .list(self: &T, context: &KernelContext) ->
+  fn .list(self: &T, io: &KernelIO) ->
     Result[List[{ index: N32, generation: N32 }], BlockDeviceError]
   ;
   fn .info(
     self: &T,
-    context: &KernelContext,
+    io: &KernelIO,
     device: { index: N32, generation: N32 },
   ) -> Result[BlockDeviceInfo, BlockDeviceError];
   fn .write(
     self: &T,
-    context: &KernelContext,
+    io: &KernelIO,
     device: { index: N32, generation: N32 },
     block: N32,
     bytes: List[N8],
   ) -> Result[(), BlockDeviceError];
   fn .read(
     self: &T,
-    context: &KernelContext,
+    io: &KernelIO,
     device: { index: N32, generation: N32 },
     block: N32,
   ) -> Result[List[N8], BlockDeviceError];
@@ -56,69 +73,69 @@ pub enum BlockDeviceBackend_ {
 
 pub mod BlockDeviceBackend_ {
   pub impl : BlockDeviceBackend[BlockDeviceBackend_] {
-    fn list(self: &BlockDeviceBackend_, context: &KernelContext) ->
+    fn list(self: &BlockDeviceBackend_, io: &KernelIO) ->
       Result[List[{ index: N32, generation: N32 }], BlockDeviceError]
     {
       match self {
-        &BlockDeviceBackend_::HostFileDisk_(*backend) { BlockDeviceBackend::list(backend, context) }
+        &BlockDeviceBackend_::HostFileDisk_(*backend) { BlockDeviceBackend::list(backend, io) }
       }
     }
     fn info(
       self: &BlockDeviceBackend_,
-      context: &KernelContext,
+      io: &KernelIO,
       device: { index: N32, generation: N32 },
     ) -> Result[BlockDeviceInfo, BlockDeviceError] {
       match self {
         &BlockDeviceBackend_::HostFileDisk_(*backend) {
-          BlockDeviceBackend::info(backend, context, device)
+          BlockDeviceBackend::info(backend, io, device)
         }
       }
     }
     fn write(
       self: &BlockDeviceBackend_,
-      context: &KernelContext,
+      io: &KernelIO,
       device: { index: N32, generation: N32 },
       block: N32,
       bytes: List[N8],
     ) -> Result[(), BlockDeviceError] {
       match self {
         &BlockDeviceBackend_::HostFileDisk_(*backend) {
-          BlockDeviceBackend::write(backend, context, device, block, bytes)
+          BlockDeviceBackend::write(backend, io, device, block, bytes)
         }
       }
     }
     fn read(
       self: &BlockDeviceBackend_,
-      context: &KernelContext,
+      io: &KernelIO,
       device: { index: N32, generation: N32 },
       block: N32,
     ) -> Result[List[N8], BlockDeviceError] {
       match self {
         &BlockDeviceBackend_::HostFileDisk_(*backend) {
-          BlockDeviceBackend::read(backend, context, device, block)
+          BlockDeviceBackend::read(backend, io, device, block)
         }
       }
     }
   }
 }
 
-pub struct HostFileDisk();
+pub struct HostFileDisk(pub ());
 
 pub mod HostFileDisk {
   pub impl : BlockDeviceBackend[HostFileDisk] {
-    fn list(&self: &HostFileDisk, &context: &KernelContext) ->
+    fn list(&self: &HostFileDisk, &io: &KernelIO) ->
       Result[List[{ index: N32, generation: N32 }], BlockDeviceError]
     {
-      DiskController::list(&context.disks).map_err(fn? (err: DiskError) {
+      DiskController::list(&io.disks).map_err(fn? (err: DiskError) {
         BlockDeviceError::DiskError(err)
       })
     }
     fn info(
       &self: &HostFileDisk,
-      &context: &KernelContext,
+      &io: &KernelIO,
       device: { index: N32, generation: N32 },
     ) -> Result[BlockDeviceInfo, BlockDeviceError] {
-      DiskController::info(&context.disks, DiskId(device))
+      DiskController::info(&io.disks, DiskId(device))
         .map(fn? (DiskInfo(info)) {
           BlockDeviceInfo({ block_count: info.block_count, block_size: info.block_size })
         })
@@ -126,23 +143,23 @@ pub mod HostFileDisk {
     }
     fn write(
       &self: &HostFileDisk,
-      &context: &KernelContext,
+      &io: &KernelIO,
       device: { index: N32, generation: N32 },
       block: N32,
       bytes: List[N8],
     ) -> Result[(), BlockDeviceError] {
-      context
+      io
         .disks
         .write_bytes(DiskId(device), block, bytes)
         .map_err(fn? (err: DiskError) { BlockDeviceError::DiskError(err) })
     }
     fn read(
       &self: &HostFileDisk,
-      &context: &KernelContext,
+      &io: &KernelIO,
       device: { index: N32, generation: N32 },
       block: N32,
     ) -> Result[List[N8], BlockDeviceError] {
-      context
+      io
         .disks
         .read_bytes(DiskId(device), block)
         .map_err(fn? (err: DiskError) { BlockDeviceError::DiskError(err) })
