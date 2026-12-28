@@ -109,7 +109,7 @@ fn write(source: &Source, r: WriteRequest, &context: &KernelContext) -> WriteRes
 }
 
 fn update(
-  &Process({ state, user: _, stdin, stdout }): &Process,
+  &Process({ state, user: _, stdin, stdout, capabilities: cap }): &Process,
   pid: ProcessId,
   &context: &KernelContext,
 ) -> Bool {

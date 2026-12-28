@@ -2,8 +2,10 @@
 use lib::generational::GenList::{GenList, GenIndex};
 use user::UserId;
 use #root::{Ext, debug::error, ops::Cast, util::erase};
+use capabilities::{Capabilities, CapabilitiesBackend, CapabilitySet};
 
 pub mod scheduler;
+pub mod capabilities;
 
 pub enum ProcessState {
   Running(Task[ProcessInput, ProcessOutput]),
@@ -15,6 +17,7 @@ pub struct Process(pub {
   user: UserId,
   stdin: ReaderBackend,
   stdout: WriterBackend,
+  capabilities: CapabilitiesBackend,
 });
 
 #[impl(Ord, Eq, Show)]
@@ -35,15 +38,28 @@ pub mod Processes {
     Processes(GenList::new())
   }
 
-  pub fn .spawn(&self: &Processes, graft: Graft, user: UserId) -> ProcessId {
+  pub fn .spawn(
+    &self: &Processes,
+    graft: Graft,
+    user: UserId,
+    cap_set: CapabilitySet,
+  ) -> ProcessId {
     let (stdin, stdin_backend) = Reader::new();
     let (stdout, stdout_backend) = Writer::new();
 
-    let input = ProcessInput({ stdin, stdout });
+    let (cap, cap_b) = Capabilities::new(cap_set);
+
+    let input = ProcessInput({ stdin, stdout, capabilities: cap });
 
     let state = ProcessState::Running(spawn_task[ProcessInput, ProcessOutput](graft, input));
 
-    let process = Process({ state, user, stdin: stdin_backend, stdout: stdout_backend });
+    let process = Process({
+      state,
+      user,
+      stdin: stdin_backend,
+      stdout: stdout_backend,
+      capabilities: cap_b,
+    });
 
     let index = self!.insert(process);
 
@@ -51,22 +67,28 @@ pub mod Processes {
   }
 
   pub fn .kill_process(&self: &Processes, ProcessId(index): ProcessId) {
-    if
+    assert
       self!.remove(index)
-        is Some(Process({ state, user, stdin: stdin_backend, stdout: stdout_backend }))
-    {
-      match state {
-        ProcessState::Running(task) {
-          // drop task, and erase backends (probably temporary)
-          let _ = task;
+        is Some(
+          Process(
+            { state, user, stdin: stdin_backend, stdout: stdout_backend, capabilities: cap_b }
+          )
+        )
+    else {
+      return;
+    }
 
-          safe erase(stdin_backend);
-          safe erase(stdout_backend);
-        }
-        ProcessState::Finished(ProcessOutput({ stdin, stdout })) {
-          stdin_backend.drop_reader(stdin);
-          stdout_backend.drop_writer(stdout);
-        }
+    match state {
+      ProcessState::Running(task) {
+        // drop task, and erase backends (probably temporary)
+        let _ = task;
+
+        safe erase(stdin_backend);
+        safe erase(stdout_backend);
+      }
+      ProcessState::Finished(ProcessOutput({ stdin, stdout, capabilities: cap })) {
+        stdin_backend.drop_reader(stdin);
+        stdout_backend.drop_writer(stdout);
       }
     }
   }
@@ -74,16 +96,20 @@ pub mod Processes {
   pub fn .remove_process(&self: &Processes, ProcessId(index): ProcessId) -> Option[ProcessResult] {
     if
       self!.at(index)
-        is Some(&Process({ state: *state, user: *user, stdin: *stdin, stdout: *stdout }))
+        is Some(
+          &Process(
+            { state: *state, user: *user, stdin: *stdin, stdout: *stdout, capabilities: *cap }
+          )
+        )
     {
       match state {
         &ProcessState::Finished(_) {
           let Process(
-            { state, user, stdin: stdin_backend, stdout: stdout_backend }
+            { state, user, stdin: stdin_backend, stdout: stdout_backend, capabilities: cap }
           ) = self!.remove(index).assume();
 
           match state {
-            ProcessState::Finished(ProcessOutput({ stdin, stdout })) {
+            ProcessState::Finished(ProcessOutput({ stdin, stdout, capabilities: cap })) {
               stdin_backend.drop_reader(stdin);
               stdout_backend.drop_writer(stdout);
               Some(ProcessResult())
@@ -125,12 +151,12 @@ pub mod Processes {
   }
 }
 
-pub struct? ProcessInput(pub { stdin: Reader, stdout: Writer });
+pub struct? ProcessInput(pub { stdin: Reader, stdout: Writer, capabilities: Capabilities });
 pub mod ProcessInput {
   pub impl : Ext[ProcessInput] = Ext::struct_;
 }
 
-pub struct? ProcessOutput(pub { stdin: Reader, stdout: Writer });
+pub struct? ProcessOutput(pub { stdin: Reader, stdout: Writer, capabilities: Capabilities });
 pub mod ProcessOutput {
   pub impl : Ext[ProcessOutput] = Ext::struct_;
 }

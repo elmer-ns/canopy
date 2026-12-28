@@ -1463,7 +1463,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-    ) -> Result[FsInstanceHandle, FsError] {
+    ) -> Result[FsInstance, FsError] {
       let superblock = read_superblock(state, info, read, write).try;
 
       let &device_info = info;
@@ -1472,7 +1472,7 @@ pub mod CanopyFs {
 
       let instance = Instance({ superblock });
 
-      Ok(FsInstanceHandle(self.instances.insert(instance)))
+      Ok(FsInstance(self.instances.insert(instance)))
     }
 
     fn unmount[
@@ -1485,7 +1485,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
     ) -> Result[(), FsError] {
       let instance_handle = instance;
       let &instance = self.instances.at(instance_handle!).assume();
@@ -1506,7 +1506,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
     ) -> Result[FsObject, FsError] {
       let &instance = self.instances.at(instance!).assume();
 
@@ -1529,7 +1529,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
@@ -1552,7 +1552,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
@@ -1583,7 +1583,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
@@ -1614,7 +1614,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[(), FsError] {
@@ -1637,7 +1637,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[(), FsError] {
@@ -1660,7 +1660,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
       offset: N32,
       length: N32,
@@ -1682,7 +1682,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
       offset: N32,
       data: Array[N8],
@@ -1719,7 +1719,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       dir: FsObject,
     ) -> Result[Array[FsDirEntry], FsError] {
       let &instance = self.instances.at(instance!).assume();
@@ -1749,7 +1749,7 @@ pub mod CanopyFs {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
     ) -> Result[FsObjectInfo, FsError] {
       let &instance = self.instances.at(instance!).assume();

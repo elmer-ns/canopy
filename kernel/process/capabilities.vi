@@ -1,0 +1,68 @@
+
+use #root::util::transmute;
+
+pub struct* CapabilitySet(pub { fs: Bool });
+
+#[impl(Ext)]
+pub struct? Capabilities(pub { fs: Option[Fs] });
+
+pub struct? CapabilitiesBackend(pub { fs: Option[FsBackend] });
+
+pub mod Capabilities {
+  pub fn new(set: CapabilitySet) -> (Capabilities, CapabilitiesBackend) {
+    let (fs, fs_b) = if set.fs {
+      let (fs, fs_b) = Fs::new();
+      (Some(fs), Some(fs_b))
+    } else {
+      (None(), None())
+    };
+
+    (Capabilities({ fs }), CapabilitiesBackend({ fs: fs_b }))
+  }
+}
+
+#[impl(Ext)]
+pub struct? Fs(Sender[Fs::FsRequest], Receiver[Fs::FsResponse]);
+
+pub struct? FsBackend(Receiver[Fs::FsRequest], Sender[Fs::FsResponse]);
+
+mod Fs {
+  pub fn new() -> (Fs, FsBackend) {
+    let (s_req, r_req) = channel[FsRequest]();
+    let (s_res, r_res) = channel[FsResponse]();
+
+    (Fs(s_req, r_res), FsBackend(r_req, s_res))
+  }
+
+  pub enum* FsRequest {
+    A(),
+  }
+
+  pub mod FsRequest {
+    pub impl : Ext[FsRequest] {
+      fn encode(value: FsRequest) -> Ext[FsRequest] {
+        safe transmute[Ext[()], Ext[FsRequest]](() as Ext)
+      }
+      fn decode(value: Ext[FsRequest]) -> FsRequest {
+        let value = safe transmute[Ext[FsRequest], Ext[()]](value) as ();
+        FsRequest::A()
+      }
+    }
+  }
+
+  pub enum* FsResponse {
+    A(),
+  }
+
+  pub mod FsResponse {
+    pub impl : Ext[FsResponse] {
+      fn encode(value: FsResponse) -> Ext[FsResponse] {
+        safe transmute[Ext[()], Ext[FsResponse]](() as Ext)
+      }
+      fn decode(value: Ext[FsResponse]) -> FsResponse {
+        let value = safe transmute[Ext[FsResponse], Ext[()]](value) as ();
+        FsResponse::A()
+      }
+    }
+  }
+}

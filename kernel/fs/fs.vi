@@ -37,7 +37,7 @@ pub enum* FsError {
   BlockDeviceError(block_device::BlockDeviceError),
 }
 
-pub struct* FsInstanceHandle(GenIndex);
+pub struct* FsInstance(GenIndex);
 
 pub trait[T] Filesystem {
   fn .cleanup(self: T) -> Result[(), (FsError, Filesystem_)];
@@ -54,13 +54,7 @@ pub trait[T] Filesystem {
     S*, R*, W*;
     fn R(S, N32) -> Result[List[N8], BlockDeviceError],
     fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
-  ](
-    self: &T,
-    state: S,
-    info: &BlockDeviceInfo,
-    read: R,
-    write: W,
-  ) -> Result[FsInstanceHandle, FsError];
+  ](self: &T, state: S, info: &BlockDeviceInfo, read: R, write: W) -> Result[FsInstance, FsError];
 
   fn .unmount[
     S*, R*, W*;
@@ -72,7 +66,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
   ) -> Result[(), FsError];
 
   fn .root[
@@ -85,7 +79,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
   ) -> Result[FsObject, FsError];
 
   fn .lookup[
@@ -98,7 +92,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     object: FsObject,
     name: String,
   ) -> Result[FsObject, FsError];
@@ -113,7 +107,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     parent: FsObject,
     name: String,
   ) -> Result[FsObject, FsError];
@@ -128,7 +122,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     parent: FsObject,
     name: String,
   ) -> Result[FsObject, FsError];
@@ -143,7 +137,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     parent: FsObject,
     name: String,
   ) -> Result[(), FsError];
@@ -158,7 +152,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     parent: FsObject,
     name: String,
   ) -> Result[(), FsError];
@@ -173,7 +167,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     object: FsObject,
     offset: N32,
     length: N32,
@@ -189,7 +183,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     object: FsObject,
     offset: N32,
     data: Array[N8],
@@ -205,7 +199,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     dir: FsObject,
   ) -> Result[Array[FsDirEntry], FsError];
 
@@ -219,7 +213,7 @@ pub trait[T] Filesystem {
     info: &BlockDeviceInfo,
     read: R,
     write: W,
-    instance: FsInstanceHandle,
+    instance: FsInstance,
     object: FsObject,
   ) -> Result[FsObjectInfo, FsError];
 }
@@ -274,7 +268,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-    ) -> Result[FsInstanceHandle, FsError] {
+    ) -> Result[FsInstance, FsError] {
       match self {
         &Filesystem_::CanopyFs_(fs) { fs.mount(state, info, read, write) }
       }
@@ -290,7 +284,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
     ) -> Result[(), FsError] {
       match self {
         &Filesystem_::CanopyFs_(fs) { fs.unmount(state, info, read, write, instance) }
@@ -307,7 +301,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
     ) -> Result[FsObject, FsError] {
       match self {
         &Filesystem_::CanopyFs_(fs) { fs.root(state, info, read, write, instance) }
@@ -324,7 +318,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
@@ -343,7 +337,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
@@ -362,7 +356,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[FsObject, FsError] {
@@ -381,7 +375,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[(), FsError] {
@@ -400,7 +394,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       parent: FsObject,
       name: String,
     ) -> Result[(), FsError] {
@@ -419,7 +413,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
       offset: N32,
       length: N32,
@@ -441,7 +435,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
       offset: N32,
       data: Array[N8],
@@ -463,7 +457,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       dir: FsObject,
     ) -> Result[Array[FsDirEntry], FsError] {
       match self {
@@ -481,7 +475,7 @@ pub mod Filesystem_ {
       info: &BlockDeviceInfo,
       read: R,
       write: W,
-      instance: FsInstanceHandle,
+      instance: FsInstance,
       object: FsObject,
     ) -> Result[FsObjectInfo, FsError] {
       match self {
@@ -491,6 +485,7 @@ pub mod Filesystem_ {
   }
 }
 
+#[impl(Ord, Eq)]
 pub struct* FsObject({ index: N32 });
 
 pub enum* FsObjectTy {
@@ -502,35 +497,33 @@ pub struct* FsDirEntry({ name: String, object: FsObject });
 
 pub struct* FsObjectInfo({ ty: FsObjectTy, size: N32 });
 
-struct FsLocation({ mount: MountId, object: FsObject });
+struct* FsLocation({ mount: MountId, object: FsObject });
 
 struct Mount(
   {
-    fs: FsId,
-    instance: FsInstanceHandle,
+    fs_impl: FsImpl,
+    instance: FsInstance,
     device: BlockDeviceHandle,
     root: FsObject,
     cover: Option[FsLocation],
+    covers: Map[FsObject, MountId],
   }
 );
 
-struct MountId(GenIndex);
-struct FsId(GenIndex);
+struct* MountId(GenIndex);
+
+pub struct* FsHandle(FsInstance, FsImpl);
+
+pub struct* FsImpl(GenIndex);
 
 #[impl(Show)]
 pub enum* VfsError {
   FsError(fs::FsError),
   FsOutOfBounds(),
+  DoesNotExist(),
 }
 
-pub struct Vfs(
-  {
-    filesystem_impls: GenArray[Filesystem_],
-    mounts: GenArray[Mount],
-    covers: Map[FsObject, MountId],
-    root: MountId,
-  }
-);
+pub struct Vfs({ filesystem_impls: GenArray[Filesystem_], mounts: GenArray[Mount], root: MountId });
 
 pub mod Vfs {
   pub fn .try_drop(self: Vfs) -> Option[Vfs] {
@@ -551,7 +544,7 @@ pub mod Vfs {
     info: I,
     read: R,
     write: W,
-  ) -> Result[Vfs, (VfsError, Array[Filesystem_])] {
+  ) -> Result[(Vfs, Array[FsImpl]), (VfsError, Array[Filesystem_])] {
     let i = match info(state, root_device) {
       Ok(i) { i }
       Err(err) {
@@ -576,19 +569,80 @@ pub mod Vfs {
     };
 
     let filesystem_impls = filesystem_impls as GenArray[Filesystem_];
-    let root_fs_id = FsId(GenIndex({ index: root_fs_impl_index, generation: 0 }));
+    let impl_ids: List[FsImpl] = (0..filesystem_impls.len())
+      .map(fn* (i) { FsImpl(GenIndex({ index: i, generation: 0 })) })
+      .collect[List[FsImpl]]()
+    ;
+
+    let root_fs_impl = impl_ids.get(0).assume();
 
     let mounts = GenArray::empty;
     let root_mount_id = MountId(
       mounts.insert(Mount({
-        fs: root_fs_id,
+        fs_impl: root_fs_impl,
         instance: root_fs,
         device: root_device,
-        cover: None(),
         root: root_fs_root,
+        cover: None(),
+        covers: Map::empty,
       }))
     );
 
-    Ok(Vfs({ filesystem_impls, mounts, covers: Map::empty, root: root_mount_id }))
+    Ok((Vfs({ filesystem_impls, mounts, root: root_mount_id }), impl_ids as Array))
+  }
+
+  pub fn register_fs_impl(&self: &Vfs, fs_impl: Filesystem_) -> FsImpl {
+    let index = self.filesystem_impls.insert(fs_impl);
+    FsImpl(index)
+  }
+
+  pub fn mount[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    fs_impl: FsImpl,
+    device: BlockDeviceHandle,
+    cover: FsLocation,
+  ) -> Result[MountId, VfsError] {
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state, block) { read(state, device, block) };
+    let w = fn* (state, block, bytes) { write(state, device, block, bytes) };
+
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+
+    let instance = match fs.mount(state, &i, r, w) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(err)); }
+    };
+
+    let root = match fs.root(state, &i, r, w, instance) {
+      Ok(r) { r }
+      Err(err) { return Err(VfsError::FsError(err)); }
+    };
+
+    let mount_id = MountId(
+      self
+        .mounts
+        .insert(Mount({ fs_impl, instance, device, root, cover: Some(cover), covers: Map::empty }))
+    );
+
+    assert self.mounts.at(cover.mount!) is Some(&parent) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    parent.covers.insert(cover.object, mount_id);
+
+    Ok(mount_id)
   }
 }

@@ -7,7 +7,8 @@ pub mod user;
 pub mod fs;
 mod terminal;
 
-use process::Processes;
+use #root::{IO::File::{File, Error as IoFileError}, data::Array, debug::{error, log}, util::erase};
+use process::{Processes, capabilities::CapabilitySet};
 use ipc::stream::{
   Connections,
   ReadResponse,
@@ -18,10 +19,8 @@ use ipc::stream::{
   Writer,
   WriterBackend,
 };
-use fs::disk::{DiskController, DiskDevice, LoadDiskError};
 use user::UserId;
 use terminal::{InputLineBuffering, TerminalConfig, Terminals};
-use #root::{IO::File::{File, Error as IoFileError}, data::Array, debug::{error, log}, util::erase};
 use fs::{
   Filesystem_,
   Vfs,
@@ -34,7 +33,7 @@ use fs::{
     HostFileDisk,
   },
   canopyfs::CanopyFs,
-  disk::DiskId,
+  disk::{DiskController, DiskDevice, DiskId, LoadDiskError},
 };
 
 pub struct KernelIO({ io: IO, disks: DiskController });
@@ -130,7 +129,7 @@ pub fn main(&io: &IO) {
   // setup virtual file system
   let fs_impls = Array::empty;
   fs_impls.push_back(root_fs);
-  let vfs = Vfs::new(
+  let (vfs, fs_impls) = Vfs::new(
     (&kernel_io, &block_device_backends),
     fs_impls,
     0,
@@ -183,7 +182,7 @@ pub fn main(&io: &IO) {
   let shell_program = parse_ivy(shell_ivy).assume();
   let shell_graft = shell_program.resolve(":shell::entry").assume();
 
-  let pid_shell = processes.spawn(shell_graft, UserId::root());
+  let pid_shell = processes.spawn(shell_graft, UserId::root(), CapabilitySet({ fs: true }));
 
   // create tty terminal device
   let tty = terminals.create(TerminalConfig({
