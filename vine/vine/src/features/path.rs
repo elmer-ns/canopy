@@ -244,9 +244,18 @@ impl Resolver<'_> {
       && let Some(bind) = self.scope.get_mut(&ident).and_then(|x| x.last_mut())
     {
       bind.used = true;
-      let (expr, source_span, ty) = match bind.binding {
-        ScopeBinding::Local(local, source_span, ty) => (TirExprKind::Local(local), source_span, ty),
-        ScopeBinding::Closure(id, source_span, ty) => (TirExprKind::Closure(id), source_span, ty),
+      let (binding, depth) = (bind.binding, bind.depth);
+      let (expr, source_span, ty) = match binding {
+        ScopeBinding::Local(local, source_span, ty) => {
+          self.note_capture(local, depth);
+          (TirExprKind::Local(local), source_span, ty)
+        }
+        ScopeBinding::Closure(id, source_span, ty) => {
+          if args.is_none() {
+            self.note_closure_value(id);
+          }
+          (TirExprKind::Closure(id), source_span, ty)
+        }
       };
       let expr = TirExpr::new(span, ty, expr);
       self.annotations.record_reference(path.span, source_span);

@@ -279,6 +279,9 @@ diags! {
     ["finding flex of `{ty}` resulted in incompatible impls `Fork[{fork_ty}]` and `Drop[{drop_ty}]`"]
   CannotFork { ty: String }
     ["cannot fork `{ty}`"]
+  NotOrderableCapture { ty: String }
+    ["`{ty}` is captured by more than one closure, so accesses to it cannot be ordered; \
+      capture it in a single closure, or pass it as an explicit argument"]
   ValueLaterUsedHere
     ["value later used here"]
   CannotDrop { ty: String }

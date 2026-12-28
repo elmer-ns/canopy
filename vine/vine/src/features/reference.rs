@@ -110,6 +110,7 @@ impl<'src> Formatter<'src> {
 impl Resolver<'_> {
   pub(crate) fn resolve_expr_ref(&mut self, span: Span, inner: &Expr) -> Result<TirExpr, Diag> {
     let inner = self.resolve_expr(inner);
+    self.note_place_expr(&inner);
     Ok(TirExpr::new(span, self.types.new(TypeKind::Ref(inner.ty)), TirExprKind::Ref(inner)))
   }
 

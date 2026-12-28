@@ -71,6 +71,7 @@ impl Resolver<'_> {
     value: &Expr,
   ) -> Result<TirExpr, Diag> {
     let space = self.resolve_expr(space);
+    self.note_place_expr(&space);
     let value = self.resolve_expr_type(value, space.ty);
     Ok(TirExpr::new(span, self.types.nil(), TirExprKind::Assign(dir, space, value)))
   }

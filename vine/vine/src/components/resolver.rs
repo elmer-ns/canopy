@@ -1,5 +1,5 @@
 use std::{
-  collections::{BTreeMap, HashMap, HashSet},
+  collections::{BTreeMap, BTreeSet, HashMap, HashSet},
   matches,
   mem::take,
   slice,
@@ -63,6 +63,23 @@ pub struct Resolver<'a> {
 
   pub(crate) rels: Rels,
   pub(crate) closures: IdxVec<ClosureId, Option<TirClosure>>,
+  pub(crate) closure_stack: Vec<ClosureId>,
+  pub(crate) closure_bases: Vec<usize>,
+  pub(crate) captures: BTreeMap<Local, BTreeSet<ClosureId>>,
+  pub(crate) place_used: BTreeSet<Local>,
+
+  /// Closures created by a `fn` expression, as opposed to a `let fn` name.
+  /// A `fn` expression has exactly one creation site, so whether its value is
+  /// invoked directly can be recorded precisely as it is resolved.
+  pub(crate) expression_closures: BTreeSet<ClosureId>,
+
+  /// Closures whose value is materialised somewhere other than a direct
+  /// invocation — bound to a local, passed as an argument, and so on. Their
+  /// captures are claimed at that materialisation site rather than at the call,
+  /// so they may not be orderable against other uses of the captured place.
+  /// This is exactly the set a future automatic environment-threading pass
+  /// would make safe.
+  pub(crate) value_closures: BTreeSet<ClosureId>,
 }
 
 #[derive(Debug)]
@@ -130,6 +147,12 @@ impl<'a> Resolver<'a> {
       closures: Default::default(),
       allow_unsafe: false,
       used_unsafe: false,
+      closure_stack: Default::default(),
+      closure_bases: Default::default(),
+      captures: Default::default(),
+      place_used: Default::default(),
+      expression_closures: Default::default(),
+      value_closures: Default::default(),
     }
   }
 
@@ -263,6 +286,13 @@ impl<'a> Resolver<'a> {
     self.cur_def = def_id;
     self.cur_generics = generics_id;
     self.allow_unsafe = allow_unsafe;
+
+    self.closure_stack.clear();
+    self.closure_bases.clear();
+    self.captures.clear();
+    self.place_used.clear();
+    self.expression_closures.clear();
+    self.value_closures.clear();
   }
 
   #[allow(clippy::type_complexity)]
@@ -516,6 +546,7 @@ impl<'a> Resolver<'a> {
     body: TirExpr,
     frameless: bool,
   ) -> Fragment {
+    self.check_captures();
     Fragment {
       def: self.cur_def,
       generics: self.cur_generics,
@@ -760,6 +791,71 @@ impl<'a> Resolver<'a> {
       self.used_unsafe = true;
     } else {
       self.diags.error(Diag::Unsafe { span });
+    }
+  }
+}
+
+impl Resolver<'_> {
+  /// Called for a reference to a local bound at `depth`. If that local was
+  /// bound outside the innermost enclosing closure, record the capture.
+  pub(crate) fn note_capture(&mut self, local: Local, depth: usize) {
+    let (Some(&id), Some(&base)) = (self.closure_stack.last(), self.closure_bases.last()) else {
+      return;
+    };
+    if depth < base {
+      self.captures.entry(local).or_default().insert(id);
+    }
+  }
+
+  /// Mark a local as used as a place (assign target or `&` operand).
+  pub(crate) fn note_place_expr(&mut self, e: &TirExpr) {
+    if let TirExprKind::Local(local) = &*e.kind {
+      self.place_used.insert(*local);
+    }
+  }
+
+  /// Record that `id` names a closure created by a `fn` expression. Until it is
+  /// seen invoked directly, its value is treated as materialised.
+  pub(crate) fn note_closure_expression(&mut self, id: ClosureId) {
+    self.expression_closures.insert(id);
+    self.value_closures.insert(id);
+  }
+
+  /// Record that `id` names a closure used as a value rather than invoked
+  /// directly; its captures are claimed where that value is materialised.
+  pub(crate) fn note_closure_value(&mut self, id: ClosureId) {
+    self.value_closures.insert(id);
+  }
+
+  /// Record that `id` names a closure whose value is invoked directly, so its
+  /// captures are claimed at the call. Only meaningful for `fn` expressions,
+  /// which have a single creation site; a `let fn` name may also have value
+  /// uses, which are recorded separately and must not be cleared.
+  pub(crate) fn note_closure_call(&mut self, id: ClosureId) {
+    if self.expression_closures.contains(&id) {
+      self.value_closures.remove(&id);
+    }
+  }
+
+  /// Report captures that cannot be ordered. Call once per fragment.
+  pub(crate) fn check_captures(&mut self) {
+    let captures = std::mem::take(&mut self.captures);
+    let place_used = std::mem::take(&mut self.place_used);
+    let value_closures = std::mem::take(&mut self.value_closures);
+    for (local, closures) in captures {
+      let value_captures = closures.iter().filter(|id| value_closures.contains(*id)).count();
+      if value_captures < 2 {
+        continue;
+      }
+      let ty = self.locals[local].ty;
+      let is_place =
+        place_used.contains(&local) || matches!(self.types.kind(ty), Some((_, TypeKind::Ref(_))));
+      if !is_place {
+        continue;
+      }
+      let span = self.locals[local].span;
+      let ty = self.types.show(self.chart, ty);
+      self.diags.error(Diag::NotOrderableCapture { span, ty });
     }
   }
 }

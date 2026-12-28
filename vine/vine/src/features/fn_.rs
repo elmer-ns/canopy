@@ -253,10 +253,14 @@ impl Resolver<'_> {
       let old_targets = take(&mut self.targets);
       let old_return_ty = self.return_ty.replace(ret_ty);
       self.enter_scope();
+      self.closure_stack.push(id);
+      self.closure_bases.push(self.scope_depth);
       let params = Vec::from_iter(
         let_fn.params.iter().zip(&param_tys).map(|(p, &ty)| self.resolve_pat_type(p, ty)),
       );
       let body = self.resolve_block_type(&let_fn.body, ret_ty);
+      self.closure_stack.pop();
+      self.closure_bases.pop();
       self.exit_scope();
       self.targets = old_targets;
       self.return_ty = old_return_ty;
@@ -276,8 +280,11 @@ impl Resolver<'_> {
     inferred_ret: bool,
   ) -> (Type, ClosureId) {
     let id = self.closures.push(None);
+    self.note_closure_expression(id);
     let old_targets = take(&mut self.targets);
     self.enter_scope();
+    self.closure_stack.push(id);
+    self.closure_bases.push(self.scope_depth);
     let names = params.iter().map(|x| self.param_name(x)).collect();
     let params = params.iter().map(|p| self.resolve_pat(p)).collect::<Vec<_>>();
     let ret_ty = ret.as_ref().map(|t| self.resolve_ty(t, true)).unwrap_or_else(|| {
@@ -285,6 +292,8 @@ impl Resolver<'_> {
     });
     let old_return_ty = self.return_ty.replace(ret_ty);
     let body = self.resolve_block_type(body, ret_ty);
+    self.closure_stack.pop();
+    self.closure_bases.pop();
     self.exit_scope();
     self.targets = old_targets;
     self.return_ty = old_return_ty;
@@ -407,6 +416,9 @@ impl Resolver<'_> {
     func: TirExpr,
     args: &[Expr],
   ) -> Result<TirExpr, Diag> {
+    if let TirExprKind::Closure(id) = &*func.kind {
+      self.note_closure_call(*id);
+    }
     let Some(fn_) = self.chart.builtins.fn_ else {
       Err(Diag::MissingBuiltin { span, builtin: "Fn" })?
     };
