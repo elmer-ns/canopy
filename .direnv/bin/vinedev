@@ -5,6 +5,7 @@ SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
 PROJECT_ROOT="$(realpath "$SCRIPT_DIR/../..")"
 
 exec cargo run \
+    --release \
     --manifest-path "${PROJECT_ROOT}/vine/Cargo.toml" \
     --bin vine \
     -- "$@"
