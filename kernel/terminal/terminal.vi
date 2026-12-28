@@ -1,5 +1,5 @@
 
-use ipc::stream::{Node, ReadRequest, ReadResponse, WriteRequest, WriteResponse};
+use ipc::stream::{ReadRequest, ReadResponse, WriteRequest, WriteResponse};
 use lib::generational::GenArray::{GenArray, GenIndex};
 use #root::{debug::error, util::erase};
 
@@ -32,7 +32,7 @@ pub mod TerminalInput {
       and erase is Some(erase_char) and erase_char == char
     {
       let input_buffer = replace(&terminal.input_buffer, []);
-      let (a, b) = input_buffer.split_at(input_buffer.len() - 1);
+      let (a, _) = input_buffer.split_at(input_buffer.len() - 1);
       replace(&terminal.input_buffer, a);
       terminal.input_ready = terminal.input_ready.min(terminal.input_buffer.len());
 

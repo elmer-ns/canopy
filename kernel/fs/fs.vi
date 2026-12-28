@@ -1,15 +1,9 @@
 
-use #root::{data::{Array, Map}, ops::Range, util::erase};
+use #root::{data::{Array, Map}, util::erase};
 use disk::DiskId;
 use lib::generational::GenArray::{GenArray, GenIndex};
 use canopyfs::CanopyFs;
-use block_device::{
-  BlockDeviceBackendHandle,
-  BlockDeviceBackend_,
-  BlockDeviceError,
-  BlockDeviceHandle,
-  BlockDeviceInfo,
-};
+use block_device::{BlockDeviceError, BlockDeviceHandle, BlockDeviceInfo};
 
 pub mod disk;
 pub mod canopyfs;
@@ -80,6 +74,20 @@ pub trait[T] Filesystem {
     read: R,
     write: W,
     instance: FsInstance,
+  ) -> Result[FsObject, FsError];
+
+  fn .parent[
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    self: &T,
+    state: S,
+    info: &BlockDeviceInfo,
+    read: R,
+    write: W,
+    instance: FsInstance,
+    object: FsObject,
   ) -> Result[FsObject, FsError];
 
   fn .lookup[
@@ -308,6 +316,24 @@ pub mod Filesystem_ {
       }
     }
 
+    fn parent[
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+    ](
+      self: &Filesystem_,
+      state: S,
+      info: &BlockDeviceInfo,
+      read: R,
+      write: W,
+      instance: FsInstance,
+      object: FsObject,
+    ) -> Result[FsObject, FsError] {
+      match self {
+        &Filesystem_::CanopyFs_(fs) { fs.parent(state, info, read, write, instance, object) }
+      }
+    }
+
     fn lookup[
       S*, R*, W*;
       fn R(S, N32) -> Result[List[N8], BlockDeviceError],
@@ -497,7 +523,7 @@ pub struct* FsDirEntry({ name: String, object: FsObject });
 
 pub struct* FsObjectInfo({ ty: FsObjectTy, size: N32 });
 
-struct* FsLocation({ mount: MountId, object: FsObject });
+pub struct* FsLocation({ mount: MountId, object: FsObject });
 
 struct Mount(
   {
@@ -510,7 +536,8 @@ struct Mount(
   }
 );
 
-struct* MountId(GenIndex);
+#[impl(Eq, Ord, Show)]
+pub struct* MountId(GenIndex);
 
 pub struct* FsHandle(FsInstance, FsImpl);
 
@@ -522,6 +549,10 @@ pub enum* VfsError {
   FsOutOfBounds(),
   DoesNotExist(),
 }
+
+/// A directory entry as seen through the VFS: its name, and the location of the
+/// object it refers to (already redirected through any covering mount).
+pub struct* VfsDirEntry({ name: String, object: FsLocation });
 
 pub struct Vfs({ filesystem_impls: GenArray[Filesystem_], mounts: GenArray[Mount], root: MountId });
 
@@ -574,7 +605,7 @@ pub mod Vfs {
       .collect[List[FsImpl]]()
     ;
 
-    let root_fs_impl = impl_ids.get(0).assume();
+    let root_fs_impl = impl_ids.get(root_fs_impl_index).assume();
 
     let mounts = GenArray::empty;
     let root_mount_id = MountId(
@@ -629,8 +660,19 @@ pub mod Vfs {
 
     let root = match fs.root(state, &i, r, w, instance) {
       Ok(r) { r }
-      Err(err) { return Err(VfsError::FsError(err)); }
+      Err(err) {
+        // Roll back the instance we just created.
+        let _ = fs.unmount(state, &i, r, w, instance);
+        return Err(VfsError::FsError(err));
+      }
     };
+
+    assert self.mounts.at(cover.mount!) is Some(&parent) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    if parent.covers.has(&cover.object) {
+      return Err(VfsError::FsError(FsError::AlreadyExists()));
+    }
 
     let mount_id = MountId(
       self
@@ -644,5 +686,548 @@ pub mod Vfs {
     parent.covers.insert(cover.object, mount_id);
 
     Ok(mount_id)
+  }
+
+  pub fn .root(&self: &Vfs) -> FsLocation {
+    let &mount = self.mounts.at(self.root!).assume();
+    FsLocation({ mount: self.root, object: mount.root })
+  }
+
+  pub fn .resolve(&self: &Vfs, at: FsLocation) -> FsLocation {
+    let FsLocation({ mount, object }) = at;
+
+    loop {
+      let descended = false;
+
+      if self.mounts.at(mount!) is Some(&m) {
+        if m.covers.get(&object) is Some(next) {
+          if self.mounts.at(next!) is Some(&next_m) {
+            mount = next;
+            object = next_m.root;
+            descended = true;
+          }
+        }
+      }
+
+      if !descended {
+        break;
+      }
+    }
+
+    FsLocation({ mount, object })
+  }
+
+  fn .resolve_handle(&self: &Vfs, at: FsLocation) ->
+    Option[(FsLocation, FsHandle, BlockDeviceHandle)]
+  {
+    let at = self.resolve(at);
+
+    if self.mounts.at(at.mount!) is Some(&m) {
+      Some((at, FsHandle(m.instance, m.fs_impl), m.device))
+    } else {
+      None()
+    }
+  }
+
+  pub fn .parent[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+  ) -> Result[FsLocation, VfsError] {
+    let at = self.resolve(at);
+
+    self.parent_raw(state, info, read, write, at.mount, at.object)
+  }
+
+  /// Parent of the *raw* location `(mount_id, object)`. `object` is taken as-is
+  /// and is not resolved through covering mounts, so a mountpoint yields the
+  /// parent of the mountpoint itself (not of the mounted root). The result is
+  /// resolved, so the returned directory may itself be covered by a mount.
+  fn .parent_raw[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    mount_id: MountId,
+    object: FsObject,
+  ) -> Result[FsLocation, VfsError] {
+    assert self.mounts.at(mount_id!) is Some(&mount) else { return Err(VfsError::DoesNotExist()); }
+
+    let fs_impl = mount.fs_impl;
+    let instance = mount.instance;
+    let device = mount.device;
+    let root = mount.root;
+    let cover = mount.cover;
+
+    // At a mount root: leave through the mountpoint in the parent mount, unless
+    // this is the root mount (whose root is its own parent).
+    if object == root {
+      if cover is Some(FsLocation({ mount: parent_mount, object: mountpoint })) {
+        return self.parent_raw(state, info, read, write, parent_mount, mountpoint);
+      }
+
+      return Ok(FsLocation({ mount: mount_id, object }));
+    }
+
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let parent_object = fs
+      .parent(state, &i, r, w, instance, object)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(self.resolve(FsLocation({ mount: mount_id, object: parent_object })))
+  }
+
+  pub fn .lookup[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+    name: String,
+  ) -> Result[FsLocation, VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let object = fs
+      .lookup(state, &i, r, w, instance, at.object, name)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(self.resolve(FsLocation({ mount: at.mount, object })))
+  }
+
+  pub fn .create[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+    name: String,
+  ) -> Result[FsLocation, VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let object = fs
+      .create(state, &i, r, w, instance, at.object, name)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(self.resolve(FsLocation({ mount: at.mount, object })))
+  }
+
+  pub fn .mkdir[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+    name: String,
+  ) -> Result[FsLocation, VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let object = fs
+      .mkdir(state, &i, r, w, instance, at.object, name)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(self.resolve(FsLocation({ mount: at.mount, object })))
+  }
+
+  pub fn .remove[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+    name: String,
+  ) -> Result[(), VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    // Refuse to remove a directory that a filesystem is mounted on: the mount
+    // would dangle and the freed object could later be reallocated.
+    assert self.mounts.at(at.mount!) is Some(&mount) else { return Err(VfsError::DoesNotExist()); }
+    let target = fs
+      .lookup(state, &i, r, w, instance, at.object, name)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+    if mount.covers.has(&target) {
+      return Err(VfsError::FsError(FsError::StillMounted()));
+    }
+
+    fs
+      .remove(state, &i, r, w, instance, at.object, name)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(())
+  }
+
+  pub fn .rmdir[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+    name: String,
+  ) -> Result[(), VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    // Refuse to remove a directory that a filesystem is mounted on: the mount
+    // would dangle and the freed object could later be reallocated.
+    assert self.mounts.at(at.mount!) is Some(&mount) else { return Err(VfsError::DoesNotExist()); }
+    let target = fs
+      .lookup(state, &i, r, w, instance, at.object, name)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+    if mount.covers.has(&target) {
+      return Err(VfsError::FsError(FsError::StillMounted()));
+    }
+
+    fs
+      .rmdir(state, &i, r, w, instance, at.object, name)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(())
+  }
+
+  pub fn .read[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+    offset: N32,
+    length: N32,
+  ) -> Result[Array[N8], VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let data = fs
+      .read(state, &i, r, w, instance, at.object, offset, length)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(data)
+  }
+
+  pub fn .write[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+    offset: N32,
+    data: Array[N8],
+  ) -> Result[N32, VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let written = fs
+      .write(state, &i, r, w, instance, at.object, offset, data)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(written)
+  }
+
+  pub fn .readdir[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+  ) -> Result[Array[VfsDirEntry], VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let entries = fs
+      .readdir(state, &i, r, w, instance, at.object)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    let mapped: Array[VfsDirEntry] = Array::empty;
+
+    for entry in entries as List {
+      let FsDirEntry({ name, object }) = entry;
+
+      mapped.push_back(VfsDirEntry({
+        name,
+        object: self.resolve(FsLocation({ mount: at.mount, object })),
+      }));
+    }
+
+    Ok(mapped)
+  }
+
+  pub fn .info[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    &self: &Vfs,
+    state: S,
+    info: I,
+    read: R,
+    write: W,
+    at: FsLocation,
+  ) -> Result[FsObjectInfo, VfsError] {
+    let (at, handle, device) = match self.resolve_handle(at) {
+      Some(x) { x }
+      None() { return Err(VfsError::DoesNotExist()); }
+    };
+    let FsHandle(instance, fs_impl) = handle;
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    let object_info = fs
+      .info(state, &i, r, w, instance, at.object)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    Ok(object_info)
+  }
+
+  /// Unmount the mount with the given id. The root mount cannot be unmounted.
+  pub fn .unmount[
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](&self: &Vfs, state: S, info: I, read: R, write: W, id: MountId) -> Result[(), VfsError] {
+    if id == self.root {
+      return Err(VfsError::FsError(FsError::StillMounted()));
+    }
+
+    assert self.mounts.at(id!) is Some(&m) else { return Err(VfsError::DoesNotExist()); }
+    if m.covers.len() > 0 {
+      return Err(VfsError::FsError(FsError::StillMounted()));
+    }
+
+    let fs_impl = m.fs_impl;
+    let cover = m.cover;
+    let device = m.device;
+    let instance = m.instance;
+
+    assert self.filesystem_impls.at(fs_impl!) is Some(&fs) else {
+      return Err(VfsError::DoesNotExist());
+    }
+
+    let i = match info(state, device) {
+      Ok(i) { i }
+      Err(err) { return Err(VfsError::FsError(FsError::BlockDeviceError(err))); }
+    };
+    let r = fn* (state: S, block: N32) { read(state, device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, device, block, bytes) };
+
+    fs
+      .unmount(state, &i, r, w, instance)
+      .map_err(fn? (err: FsError) { VfsError::FsError(err) })
+      .try
+    ;
+
+    // Detach from the parent mount that covers this one, if any.
+    if cover is Some(FsLocation({ mount: parent_mount, object: mountpoint })) {
+      if self.mounts.at(parent_mount!) is Some(&parent) {
+        Map::remove(&parent.covers, &mountpoint);
+      }
+    }
+
+    let mount = GenArray::remove(&self.mounts, id!).assume();
+    safe erase(mount);
+
+    Ok(())
   }
 }

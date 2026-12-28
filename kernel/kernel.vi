@@ -7,11 +7,10 @@ pub mod user;
 pub mod fs;
 mod terminal;
 
-use #root::{IO::File::{File, Error as IoFileError}, data::Array, debug::{error, log}, util::erase};
+use #root::{IO::File::{File, Error as IoFileError}, data::Array, debug::{error, log}};
 use process::{Processes, capabilities::CapabilitySet};
 use ipc::stream::{
   Connections,
-  ReadResponse,
   Reader,
   ReaderBackend,
   Source,
@@ -25,7 +24,6 @@ use fs::{
   Filesystem_,
   Vfs,
   block_device::{
-    BlockDeviceBackendHandle,
     BlockDeviceBackend_,
     BlockDeviceBackends,
     BlockDeviceError,
@@ -33,7 +31,7 @@ use fs::{
     HostFileDisk,
   },
   canopyfs::CanopyFs,
-  disk::{DiskController, DiskDevice, DiskId, LoadDiskError},
+  disk::{DiskController, DiskDevice, LoadDiskError},
 };
 
 pub struct KernelIO({ io: IO, disks: DiskController });
@@ -129,7 +127,7 @@ pub fn main(&io: &IO) {
   // setup virtual file system
   let fs_impls = Array::empty;
   fs_impls.push_back(root_fs);
-  let (vfs, fs_impls) = Vfs::new(
+  let (vfs, _) = Vfs::new(
     (&kernel_io, &block_device_backends),
     fs_impls,
     0,
@@ -218,7 +216,7 @@ pub fn main(&io: &IO) {
   log("run complete");
 
   let KernelContext(
-    { processes, io: kernel_io, terminals, connections: _, block_device_backends, vfs }
+    { processes, io: kernel_io, terminals: _, connections: _, block_device_backends, vfs }
   ) = context;
   let KernelIO({ io: io_, disks }) = kernel_io;
   io = io_;

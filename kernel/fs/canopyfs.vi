@@ -1,5 +1,5 @@
 
-use lib::generational::GenArray::{GenArray, GenIndex};
+use lib::generational::GenArray::{GenArray};
 use block_device::{BlockDeviceError, BlockDeviceInfo};
 
 const FS_BLOCK_BYTES: N32 = 4096;
@@ -11,11 +11,13 @@ const INODE_BYTES: N32 = 256;
 const INODES_PER_BLOCK: N32 = 16;
 // FS_BLOCK_BYTES / INODE_BYTES
 
+// Offset of the parent inode pointer within an inode record.
+const INODE_PARENT_OFFSET: N32 = 56;
+// 8 + DIRECT_BLOCK_COUNT * 4
+
 // Directory entry layout: inode number (u32, little-endian), then a
 // NUL-padded UTF-8 name.
 const DIRECTORY_ENTRY_BYTES: N32 = 128;
-const DIRECTORY_ENTRIES_PER_BLOCK: N32 = 32;
-// FS_BLOCK_BYTES / DIRECTORY_ENTRY_BYTES
 const DIRECTORY_ENTRY_NAME_OFFSET: N32 = 4;
 const MAX_NAME_BYTES: N32 = 124;
 // DIRECTORY_ENTRY_BYTES - DIRECTORY_ENTRY_NAME_OFFSET
@@ -27,10 +29,10 @@ const SUPERBLOCK_BLOCK: N32 = 1;
 const ROOT_INODE: N32 = 1;
 
 const SUPERBLOCK_MAGIC: N32 = 0x43414E4F;
-const SUPERBLOCK_VERSION: N32 = 1;
+const SUPERBLOCK_VERSION: N32 = 2;
 
-const OBJECT_TYPE_DIRECTORY: N32 = 0;
-const OBJECT_TYPE_FILE: N32 = 1;
+const OBJECT_TYPE_DIRECTORY: N32 = 1;
+const OBJECT_TYPE_FILE: N32 = 2;
 
 pub struct* CanopyFs({ instances: GenArray[Instance] });
 
@@ -53,7 +55,7 @@ struct* Superblock(
   }
 );
 
-struct* Inode({ object_type: N32, size: N32, direct_blocks: Array[N32] });
+struct* Inode({ object_type: N32, size: N32, parent: N32, direct_blocks: Array[N32] });
 
 struct* DirEntry({ name: String, inode: N32 });
 
@@ -239,7 +241,7 @@ fn read_fs_block[
   S*, R*, W*;
   fn R(S, N32) -> Result[List[N8], BlockDeviceError],
   fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
-](state: S, info: &BlockDeviceInfo, read: R, write: W, block: N32) -> Result[Array[N8], FsError] {
+](state: S, info: &BlockDeviceInfo, read: R, _: W, block: N32) -> Result[Array[N8], FsError] {
   let &device_info = info;
 
   let device_block_size = device_info.block_size;
@@ -292,7 +294,7 @@ fn write_fs_block[
 ](
   state: S,
   info: &BlockDeviceInfo,
-  read: R,
+  _: R,
   write: W,
   block: N32,
   data: Array[N8],
@@ -423,13 +425,14 @@ fn write_superblock[
   write_fs_block(state, info, read, write, SUPERBLOCK_BLOCK, bytes)
 }
 
-// Inode layout: object_type (u32), size (u32), DIRECT_BLOCK_COUNT block
-// pointers (u32 each), zero padding up to INODE_BYTES.
+// Inode layout: object_type (u32), size (u32), parent inode pointer (u32),
+// DIRECT_BLOCK_COUNT block pointers (u32 each), zero padding up to INODE_BYTES.
 fn encode_inode(inode: Inode) -> Array[N8] {
   let bytes = zero_bytes(INODE_BYTES);
 
   set_u32_le(&bytes, 0, inode.object_type);
   set_u32_le(&bytes, 4, inode.size);
+  set_u32_le(&bytes, INODE_PARENT_OFFSET, inode.parent);
 
   let i: N32 = 0;
   while i < DIRECT_BLOCK_COUNT {
@@ -447,11 +450,12 @@ fn decode_inode(bytes: Array[N8]) -> Result[Inode, FsError] {
 
   let object_type = get_u32_le(&bytes, 0);
   let size = get_u32_le(&bytes, 4);
+  let parent = get_u32_le(&bytes, INODE_PARENT_OFFSET);
 
   if
     (object_type != OBJECT_TYPE_DIRECTORY
       and object_type != OBJECT_TYPE_FILE
-    ) or size > MAX_FILE_SIZE
+    ) or size > MAX_FILE_SIZE or parent == 0
   {
     return Err(FsError::CorruptObject());
   };
@@ -464,7 +468,7 @@ fn decode_inode(bytes: Array[N8]) -> Result[Inode, FsError] {
     i += 1;
   };
 
-  Ok(Inode({ object_type, size, direct_blocks: blocks }))
+  Ok(Inode({ object_type, size, parent, direct_blocks: blocks }))
 }
 
 fn read_inode[
@@ -1170,10 +1174,11 @@ fn format_device[
 
   bitmap_set(state, info, read, write, sb.inode_bitmap_start, ROOT_INODE, true).try;
 
-  // Create an empty root directory.
+  // Create an empty root directory. The root's parent is itself.
   let root = Inode({
     object_type: OBJECT_TYPE_DIRECTORY,
     size: 0,
+    parent: ROOT_INODE,
     direct_blocks: Array::new(DIRECT_BLOCK_COUNT, 0),
   });
 
@@ -1268,6 +1273,7 @@ fn create_file[
   let inode = Inode({
     object_type: OBJECT_TYPE_FILE,
     size: 0,
+    parent: parent_index,
     direct_blocks: Array::new(DIRECT_BLOCK_COUNT, 0),
   });
 
@@ -1314,6 +1320,7 @@ fn create_directory[
   let inode = Inode({
     object_type: OBJECT_TYPE_DIRECTORY,
     size: 0,
+    parent: parent_index,
     direct_blocks: Array::new(DIRECT_BLOCK_COUNT, 0),
   });
 
@@ -1439,7 +1446,7 @@ pub mod CanopyFs {
       Ok(())
     }
 
-    fn name(self: &CanopyFs) -> String {
+    fn name(_: &CanopyFs) -> String {
       "CanopyFS"
     }
 
@@ -1447,7 +1454,7 @@ pub mod CanopyFs {
       S*, R*, W*;
       fn R(S, N32) -> Result[List[N8], BlockDeviceError],
       fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
-    ](self: &CanopyFs, state: S, info: &BlockDeviceInfo, read: R, write: W) -> Result[(), FsError] {
+    ](_: &CanopyFs, state: S, info: &BlockDeviceInfo, read: R, write: W) -> Result[(), FsError] {
       format_device(state, info, read, write).try;
 
       Ok(())
@@ -1510,13 +1517,34 @@ pub mod CanopyFs {
     ) -> Result[FsObject, FsError] {
       let &instance = self.instances.at(instance!).assume();
 
-      let inode = read_inode(state, info, read, write, instance.superblock, 1).try;
+      let root_inode = instance.superblock.root_inode;
+      let inode = read_inode(state, info, read, write, instance.superblock, root_inode).try;
 
       if !inode_is_directory(&inode) {
         return Err(FsError::CorruptFs());
       }
 
-      Ok(FsObject({ index: 1 }))
+      Ok(FsObject({ index: root_inode }))
+    }
+
+    fn parent[
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+    ](
+      &self: &CanopyFs,
+      state: S,
+      info: &BlockDeviceInfo,
+      read: R,
+      write: W,
+      instance: FsInstance,
+      object: FsObject,
+    ) -> Result[FsObject, FsError] {
+      let &instance = self.instances.at(instance!).assume();
+
+      let inode = read_inode(state, info, read, write, instance.superblock, object.index).try;
+
+      Ok(FsObject({ index: inode.parent }))
     }
 
     fn lookup[

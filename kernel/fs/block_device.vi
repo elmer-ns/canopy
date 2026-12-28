@@ -123,7 +123,7 @@ pub struct HostFileDisk(pub ());
 
 pub mod HostFileDisk {
   pub impl : BlockDeviceBackend[HostFileDisk] {
-    fn list(&self: &HostFileDisk, &io: &KernelIO) ->
+    fn list(_: &HostFileDisk, &io: &KernelIO) ->
       Result[List[{ index: N32, generation: N32 }], BlockDeviceError]
     {
       DiskController::list(&io.disks).map_err(fn? (err: DiskError) {
@@ -131,7 +131,7 @@ pub mod HostFileDisk {
       })
     }
     fn info(
-      &self: &HostFileDisk,
+      _: &HostFileDisk,
       &io: &KernelIO,
       device: { index: N32, generation: N32 },
     ) -> Result[BlockDeviceInfo, BlockDeviceError] {
@@ -142,7 +142,7 @@ pub mod HostFileDisk {
         .map_err(fn? (err: DiskError) { BlockDeviceError::DiskError(err) })
     }
     fn write(
-      &self: &HostFileDisk,
+      _: &HostFileDisk,
       &io: &KernelIO,
       device: { index: N32, generation: N32 },
       block: N32,
@@ -154,7 +154,7 @@ pub mod HostFileDisk {
         .map_err(fn? (err: DiskError) { BlockDeviceError::DiskError(err) })
     }
     fn read(
-      &self: &HostFileDisk,
+      _: &HostFileDisk,
       &io: &KernelIO,
       device: { index: N32, generation: N32 },
       block: N32,
