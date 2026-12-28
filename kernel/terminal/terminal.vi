@@ -60,8 +60,9 @@ pub mod TerminalInput {
     }
   }
 
-  pub fn .write[E?; fn E(WriteRequest) -> WriteResponse](
+  pub fn .write[S*, E?; fn E(S, WriteRequest) -> WriteResponse](
     &TerminalInput(&terminal): &TerminalInput,
+    state: S,
     data: List[N32],
     write_echo: E,
   ) {
@@ -72,7 +73,7 @@ pub mod TerminalInput {
     if terminal.config.echo {
       // TODO: Handle potential error or incomplete echo write
       let echo_data = TerminalOutput(&terminal).flush(None());
-      write_echo(WriteRequest(echo_data));
+      write_echo(state, WriteRequest(echo_data));
     }
   }
 
@@ -92,16 +93,20 @@ pub mod TerminalInput {
     }
   }
 
-  pub fn .pull[P*, E?; fn P(ReadRequest) -> ReadResponse, fn E(WriteRequest) -> WriteResponse](
+  pub fn .pull[
+    S*, P*, E?;
+    fn P(S, ReadRequest) -> ReadResponse, fn E(S, WriteRequest) -> WriteResponse
+  ](
     &TerminalInput(&terminal): &TerminalInput,
+    state: S,
     ReadRequest(n): ReadRequest,
     pull: P,
     write_echo: E,
   ) -> ReadResponse {
     if !(terminal.input_end or terminal.input_err) {
-      let pulled = pull(ReadRequest(n));
+      let pulled = pull(state, ReadRequest(n));
       match pulled {
-        ReadResponse::Data(data) { TerminalInput(&terminal).write(data, write_echo); }
+        ReadResponse::Data(data) { TerminalInput(&terminal).write(state, data, write_echo); }
         ReadResponse::End() { terminal.input_end = true; }
         ReadResponse::Err() { terminal.input_err = true; }
       }
@@ -118,16 +123,17 @@ pub mod TerminalInput {
   }
 
   pub fn .push[
-    P*, E?;
-    fn P(WriteRequest) -> WriteResponse, fn E(WriteRequest) -> WriteResponse
+    S*, P*, E?;
+    fn P(S, WriteRequest) -> WriteResponse, fn E(S, WriteRequest) -> WriteResponse
   ](
     &self: &TerminalInput,
+    state: S,
     WriteRequest(data): WriteRequest,
     push: P,
     write_echo: E,
   ) -> WriteResponse {
-    self.write(data, write_echo);
-    push(WriteRequest(self.flush(None())))
+    self.write(state, data, write_echo);
+    push(state, WriteRequest(self.flush(None())))
   }
 }
 
@@ -162,13 +168,14 @@ pub mod TerminalOutput {
     }
   }
 
-  pub fn .pull[P*; fn P(ReadRequest) -> ReadResponse](
+  pub fn .pull[S*, P*; fn P(S, ReadRequest) -> ReadResponse](
     &TerminalOutput(&terminal): &TerminalOutput,
+    state: S,
     ReadRequest(n): ReadRequest,
     pull: P,
   ) -> ReadResponse {
     if !(terminal.output_end or terminal.output_err) {
-      let pulled = pull(ReadRequest(n));
+      let pulled = pull(state, ReadRequest(n));
       match pulled {
         ReadResponse::Data(data) { TerminalOutput(&terminal).write(data); }
         ReadResponse::End() { terminal.output_end = true; }
@@ -185,13 +192,14 @@ pub mod TerminalOutput {
       _ { ReadResponse::Data(data) }
     }
   }
-  pub fn .push[P*; fn P(WriteRequest) -> WriteResponse](
+  pub fn .push[S*, P*; fn P(S, WriteRequest) -> WriteResponse](
     &self: &TerminalOutput,
+    state: S,
     WriteRequest(data): WriteRequest,
     push: P,
   ) -> WriteResponse {
     self.write(data);
-    push(WriteRequest(self.flush(None())))
+    push(state, WriteRequest(self.flush(None())))
   }
 }
 

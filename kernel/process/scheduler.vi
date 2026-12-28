@@ -16,9 +16,10 @@ fn read(target: &Target, r: ReadRequest, &context: &KernelContext) -> ReadRespon
       if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalInput(&terminal).pull(
+            &context,
             r,
-            fn* (r) { read(&Target::TerminalInput(tid), r, &context) },
-            fn* (r) { write(&Source::TerminalOutput(tid), r, &context) },
+            fn* (context, r) { read(&Target::TerminalInput(tid), r, context) },
+            fn* (context, r) { write(&Source::TerminalOutput(tid), r, context) },
           )
         )
       } else {
@@ -29,8 +30,9 @@ fn read(target: &Target, r: ReadRequest, &context: &KernelContext) -> ReadRespon
       if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalOutput(&terminal).pull(
+            &context,
             r,
-            fn* (r) { read(&Target::TerminalInput(tid), r, &context) },
+            fn* (context, r) { read(&Target::TerminalInput(tid), r, context) },
           )
         )
       } else {
@@ -69,9 +71,10 @@ fn write(source: &Source, r: WriteRequest, &context: &KernelContext) -> WriteRes
       if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalInput(&terminal).push(
+            &context,
             r,
-            fn* (r) { write(&Source::TerminalInput(tid), r, &context) },
-            fn? (r) { write(&Source::TerminalOutput(tid), r, &context) },
+            fn* (context, r) { write(&Source::TerminalInput(tid), r, context) },
+            fn? (context, r) { write(&Source::TerminalOutput(tid), r, context) },
           )
         )
       } else {
@@ -82,8 +85,9 @@ fn write(source: &Source, r: WriteRequest, &context: &KernelContext) -> WriteRes
       if context.terminals.get(tid) is Some(&terminal) {
         Some(
           TerminalOutput(&terminal).push(
+            &context,
             r,
-            fn* (r) { write(&Source::TerminalOutput(tid), r, &context) },
+            fn* (context, r) { write(&Source::TerminalOutput(tid), r, context) },
           )
         )
       } else {
@@ -125,12 +129,14 @@ fn update(
     s { s }
   };
 
-  stdout.handle_requests(fn* (request: WriteRequest) {
-    write(&Source::Stdout(pid), request, &context)
-  });
-  stdin.handle_requests(fn* (request: ReadRequest) {
-    read(&Target::Stdin(pid), request, &context)
-  });
+  stdout.handle_requests(
+    &context,
+    fn* (context, request: WriteRequest) { write(&Source::Stdout(pid), request, context) },
+  );
+  stdin.handle_requests(
+    &context,
+    fn* (context, request: ReadRequest) { read(&Target::Stdin(pid), request, context) },
+  );
 
   finished
 }

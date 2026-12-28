@@ -45,41 +45,57 @@ pub trait[T] Filesystem {
   fn .name(self: &T) -> String;
 
   fn .format[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
-  ](self: &T, info: I, read: R, write: W, block_size: N32) -> Result[(), FsError];
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](self: &T, state: S, info: &BlockDeviceInfo, read: R, write: W) -> Result[(), FsError];
 
   fn .mount[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
-  ](self: &T, info: I, read: R, write: W) -> Result[FsInstanceHandle, FsError];
-
-  fn .unmount[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
-  ](self: &T, info: I, read: R, write: W, instance: FsInstanceHandle) -> Result[(), FsError];
-
-  fn .root[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
-  ](self: &T, info: I, read: R, write: W, instance: FsInstanceHandle) -> Result[FsObject, FsError];
-
-  fn .lookup[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
+    read: R,
+    write: W,
+  ) -> Result[FsInstanceHandle, FsError];
+
+  fn .unmount[
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    self: &T,
+    state: S,
+    info: &BlockDeviceInfo,
+    read: R,
+    write: W,
+    instance: FsInstanceHandle,
+  ) -> Result[(), FsError];
+
+  fn .root[
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    self: &T,
+    state: S,
+    info: &BlockDeviceInfo,
+    read: R,
+    write: W,
+    instance: FsInstanceHandle,
+  ) -> Result[FsObject, FsError];
+
+  fn .lookup[
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+  ](
+    self: &T,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -88,13 +104,13 @@ pub trait[T] Filesystem {
   ) -> Result[FsObject, FsError];
 
   fn .create[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -103,13 +119,13 @@ pub trait[T] Filesystem {
   ) -> Result[FsObject, FsError];
 
   fn .mkdir[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -118,13 +134,13 @@ pub trait[T] Filesystem {
   ) -> Result[FsObject, FsError];
 
   fn .remove[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -133,13 +149,13 @@ pub trait[T] Filesystem {
   ) -> Result[(), FsError];
 
   fn .rmdir[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -148,13 +164,13 @@ pub trait[T] Filesystem {
   ) -> Result[(), FsError];
 
   fn .read[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -164,13 +180,13 @@ pub trait[T] Filesystem {
   ) -> Result[Array[N8], FsError];
 
   fn .write[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -180,13 +196,13 @@ pub trait[T] Filesystem {
   ) -> Result[N32, FsError];
 
   fn .readdir[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -194,13 +210,13 @@ pub trait[T] Filesystem {
   ) -> Result[Array[FsDirEntry], FsError];
 
   fn .info[
-    I*, R*, W*;
-    fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(N32) -> Result[List[N8], BlockDeviceError],
-    fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, R*, W*;
+    fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
     self: &T,
-    info: I,
+    state: S,
+    info: &BlockDeviceInfo,
     read: R,
     write: W,
     instance: FsInstanceHandle,
@@ -233,69 +249,79 @@ pub mod Filesystem_ {
     }
 
     fn format[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
-    ](self: &Filesystem_, info: I, read: R, write: W, block_size: N32) -> Result[(), FsError] {
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+    ](
+      self: &Filesystem_,
+      state: S,
+      info: &BlockDeviceInfo,
+      read: R,
+      write: W,
+    ) -> Result[(), FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.format(info, read, write, block_size) }
+        &Filesystem_::CanopyFs_(fs) { fs.format(state, info, read, write) }
       }
     }
 
     fn mount[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
-    ](self: &Filesystem_, info: I, read: R, write: W) -> Result[FsInstanceHandle, FsError] {
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
+    ](
+      self: &Filesystem_,
+      state: S,
+      info: &BlockDeviceInfo,
+      read: R,
+      write: W,
+    ) -> Result[FsInstanceHandle, FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.mount(info, read, write) }
+        &Filesystem_::CanopyFs_(fs) { fs.mount(state, info, read, write) }
       }
     }
 
     fn unmount[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
     ) -> Result[(), FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.unmount(info, read, write, instance) }
+        &Filesystem_::CanopyFs_(fs) { fs.unmount(state, info, read, write, instance) }
       }
     }
 
     fn root[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
     ) -> Result[FsObject, FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.root(info, read, write, instance) }
+        &Filesystem_::CanopyFs_(fs) { fs.root(state, info, read, write, instance) }
       }
     }
 
     fn lookup[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
@@ -303,18 +329,18 @@ pub mod Filesystem_ {
       name: String,
     ) -> Result[FsObject, FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.lookup(info, read, write, instance, object, name) }
+        &Filesystem_::CanopyFs_(fs) { fs.lookup(state, info, read, write, instance, object, name) }
       }
     }
 
     fn create[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
@@ -322,18 +348,18 @@ pub mod Filesystem_ {
       name: String,
     ) -> Result[FsObject, FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.create(info, read, write, instance, parent, name) }
+        &Filesystem_::CanopyFs_(fs) { fs.create(state, info, read, write, instance, parent, name) }
       }
     }
 
     fn mkdir[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
@@ -341,18 +367,18 @@ pub mod Filesystem_ {
       name: String,
     ) -> Result[FsObject, FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.mkdir(info, read, write, instance, parent, name) }
+        &Filesystem_::CanopyFs_(fs) { fs.mkdir(state, info, read, write, instance, parent, name) }
       }
     }
 
     fn remove[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
@@ -360,18 +386,18 @@ pub mod Filesystem_ {
       name: String,
     ) -> Result[(), FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.remove(info, read, write, instance, parent, name) }
+        &Filesystem_::CanopyFs_(fs) { fs.remove(state, info, read, write, instance, parent, name) }
       }
     }
 
     fn rmdir[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
@@ -379,18 +405,18 @@ pub mod Filesystem_ {
       name: String,
     ) -> Result[(), FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.rmdir(info, read, write, instance, parent, name) }
+        &Filesystem_::CanopyFs_(fs) { fs.rmdir(state, info, read, write, instance, parent, name) }
       }
     }
 
     fn read[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
@@ -399,18 +425,20 @@ pub mod Filesystem_ {
       length: N32,
     ) -> Result[Array[N8], FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.read(info, read, write, instance, object, offset, length) }
+        &Filesystem_::CanopyFs_(fs) {
+          fs.read(state, info, read, write, instance, object, offset, length)
+        }
       }
     }
 
     fn write[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
@@ -419,43 +447,45 @@ pub mod Filesystem_ {
       data: Array[N8],
     ) -> Result[N32, FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.write(info, read, write, instance, object, offset, data) }
+        &Filesystem_::CanopyFs_(fs) {
+          fs.write(state, info, read, write, instance, object, offset, data)
+        }
       }
     }
 
     fn readdir[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
       dir: FsObject,
     ) -> Result[Array[FsDirEntry], FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.readdir(info, read, write, instance, dir) }
+        &Filesystem_::CanopyFs_(fs) { fs.readdir(state, info, read, write, instance, dir) }
       }
     }
 
     fn info[
-      I*, R*, W*;
-      fn I() -> Result[BlockDeviceInfo, BlockDeviceError],
-      fn R(N32) -> Result[List[N8], BlockDeviceError],
-      fn W(N32, List[N8]) -> Result[(), BlockDeviceError]
+      S*, R*, W*;
+      fn R(S, N32) -> Result[List[N8], BlockDeviceError],
+      fn W(S, N32, List[N8]) -> Result[(), BlockDeviceError]
     ](
       self: &Filesystem_,
-      info: I,
+      state: S,
+      info: &BlockDeviceInfo,
       read: R,
       write: W,
       instance: FsInstanceHandle,
       object: FsObject,
     ) -> Result[FsObjectInfo, FsError] {
       match self {
-        &Filesystem_::CanopyFs_(fs) { fs.info(info, read, write, instance, object) }
+        &Filesystem_::CanopyFs_(fs) { fs.info(state, info, read, write, instance, object) }
       }
     }
   }
@@ -509,11 +539,12 @@ pub mod Vfs {
   }
 
   pub fn new[
-    I*, R*, W*;
-    fn I(BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
-    fn R(BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
-    fn W(BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
+    S*, I*, R*, W*;
+    fn I(S, BlockDeviceHandle) -> Result[BlockDeviceInfo, BlockDeviceError],
+    fn R(S, BlockDeviceHandle, N32) -> Result[List[N8], BlockDeviceError],
+    fn W(S, BlockDeviceHandle, N32, List[N8]) -> Result[(), BlockDeviceError]
   ](
+    state: S,
     filesystem_impls: Array[Filesystem_],
     root_fs_impl_index: N32,
     root_device: BlockDeviceHandle,
@@ -521,22 +552,25 @@ pub mod Vfs {
     read: R,
     write: W,
   ) -> Result[Vfs, (VfsError, Array[Filesystem_])] {
-    let i = fn* () { info(root_device) };
-    let r = fn* (block: N32) { read(root_device, block) };
-    let w = fn* (block: N32, bytes: List[N8]) { write(root_device, block, bytes) };
-
-    let &root_fs_impl = if filesystem_impls.at(root_fs_impl_index) is Some(root_fs_impl) {
-      root_fs_impl
-    } else {
-      return Err((VfsError::FsOutOfBounds(), filesystem_impls));
+    let i = match info(state, root_device) {
+      Ok(i) { i }
+      Err(err) {
+        return Err((VfsError::FsError(FsError::BlockDeviceError(err)), filesystem_impls));
+      }
     };
+    let r = fn* (state: S, block: N32) { read(state, root_device, block) };
+    let w = fn* (state: S, block: N32, bytes: List[N8]) { write(state, root_device, block, bytes) };
 
-    let root_fs = match root_fs_impl.mount(i, r, w) {
+    assert filesystem_impls.at(root_fs_impl_index) is Some(&root_fs_impl) else {
+      return Err((VfsError::FsOutOfBounds(), filesystem_impls));
+    }
+
+    let root_fs = match root_fs_impl.mount(state, &i, r, w) {
       Ok(ok) { ok }
       Err(err) { return Err((VfsError::FsError(err), filesystem_impls)); }
     };
 
-    let root_fs_root = match root_fs_impl.root(i, r, w, root_fs) {
+    let root_fs_root = match root_fs_impl.root(state, &i, r, w, root_fs) {
       Ok(ok) { ok }
       Err(err) { return Err((VfsError::FsError(err), filesystem_impls)); }
     };

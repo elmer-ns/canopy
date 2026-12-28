@@ -21,7 +21,7 @@ use ipc::stream::{
 use fs::disk::{DiskController, DiskDevice, LoadDiskError};
 use user::UserId;
 use terminal::{InputLineBuffering, TerminalConfig, Terminals};
-use #root::{IO::File::{File, Error as IoFileError}, data::Array, debug::error};
+use #root::{IO::File::{File, Error as IoFileError}, data::Array, debug::{error, log}, util::erase};
 use fs::{
   Filesystem_,
   Vfs,
@@ -51,6 +51,8 @@ pub struct KernelContext(
 );
 
 pub fn main(&io: &IO) {
+  log("Pre-setup");
+
   // setup
   let processes = Processes::new();
   let connections = Connections::new();
@@ -58,19 +60,27 @@ pub fn main(&io: &IO) {
   let disks = DiskController::new();
 
   // load disk image from host
-  let disk0 = match DiskDevice::from_host_file(&io, "disk0.img", 64, 512) {
+  let format_disk = false;
+  let disk0 = match DiskDevice::from_host_file(&io, "disk0.img", 64, 1024) {
     Ok(d) { d }
-    Err(LoadDiskError::IO(IoFileError::NotFound())) { DiskDevice::empty(64, 512) }
+    Err(LoadDiskError::IO(IoFileError::NotFound())) {
+      format_disk = true;
+      DiskDevice::empty(64, 1024)
+    }
     Err(err) { error(err.show()) }
   };
   let disk0 = disks.insert(disk0);
 
+  log("Load disk {disk0.show()}");
+
   let kernel_io = KernelIO({ io, disks });
 
   let disk_backend = BlockDeviceBackend_::HostFileDisk_(HostFileDisk());
-  let disk_ids = disk_backend.list(&kernel_io).assume();
 
+  let disk_ids = disk_backend.list(&kernel_io).assume();
   let disk0_id = disk_ids.get(0).assume();
+
+  log("Setup backend {disk0_id.show()}");
 
   // setup block device subsystem | register simulated disk as block device
   let block_device_backends = BlockDeviceBackends::empty;
@@ -78,38 +88,92 @@ pub fn main(&io: &IO) {
 
   let disk0_handle = BlockDeviceHandle({ backend: disk_backend_handle, id: disk0_id });
 
+  let root_fs = Filesystem_::CanopyFs_(CanopyFs::empty);
+  if format_disk {
+    log("Formatting disk...");
+
+    let info = block_device_backends
+      .backend(disk0_handle.backend)
+      .assume()
+      .*
+      .info(&kernel_io, disk0_handle.id)
+      .assume()
+    ;
+
+    let read = fn* ((kernel_io, &backends): (&KernelIO, &BlockDeviceBackends), block: N32) {
+      let { backend, id } = disk0_handle!;
+      if backends.backend(backend) is Some(&backend) {
+        backend.read(kernel_io, id, block)
+      } else {
+        Err(BlockDeviceError::NotFound())
+      }
+    };
+
+    let write =
+      fn* ((kernel_io, &backends): (&KernelIO, &BlockDeviceBackends), block: N32, data: List[N8]) {
+        let { backend, id } = disk0_handle!;
+        if backends.backend(backend) is Some(&backend) {
+          backend.write(kernel_io, id, block, data)
+        } else {
+          Err(BlockDeviceError::NotFound())
+        }
+      }
+    ;
+
+    root_fs.format((&kernel_io, &block_device_backends), &info, read, write).assume();
+
+    log("Formatted disk");
+  }
+
+  log("Setup root fs");
+
   // setup virtual file system
   let fs_impls = Array::empty;
-  fs_impls.push_back(Filesystem_::CanopyFs_(CanopyFs::empty));
+  fs_impls.push_back(root_fs);
   let vfs = Vfs::new(
+    (&kernel_io, &block_device_backends),
     fs_impls,
     0,
     disk0_handle,
-    fn* (device_handle: BlockDeviceHandle) {
+    fn* (
+      (kernel_io, &backends): (&KernelIO, &BlockDeviceBackends),
+      device_handle: BlockDeviceHandle,
+    ) {
       let { backend, id } = device_handle!;
-      if block_device_backends.backend(backend) is Some(&backend) {
-        backend.info(&kernel_io, id)
+      if backends.backend(backend) is Some(&backend) {
+        backend.info(kernel_io, id)
       } else {
         Err(BlockDeviceError::NotFound())
       }
     },
-    fn* (device_handle: BlockDeviceHandle, block: N32) {
+    fn* (
+      (kernel_io, &backends): (&KernelIO, &BlockDeviceBackends),
+      device_handle: BlockDeviceHandle,
+      block: N32,
+    ) {
       let { backend, id } = device_handle!;
-      if block_device_backends.backend(backend) is Some(&backend) {
-        backend.read(&kernel_io, id, block)
+      if backends.backend(backend) is Some(&backend) {
+        backend.read(kernel_io, id, block)
       } else {
         Err(BlockDeviceError::NotFound())
       }
     },
-    fn* (device_handle: BlockDeviceHandle, block: N32, data: List[N8]) {
+    fn* (
+      (kernel_io, &backends): (&KernelIO, &BlockDeviceBackends),
+      device_handle: BlockDeviceHandle,
+      block: N32,
+      data: List[N8],
+    ) {
       let { backend, id } = device_handle!;
-      if block_device_backends.backend(backend) is Some(&backend) {
-        backend.write(&kernel_io, id, block, data)
+      if backends.backend(backend) is Some(&backend) {
+        backend.write(kernel_io, id, block, data)
       } else {
         Err(BlockDeviceError::NotFound())
       }
     },
   ).assume();
+
+  log("setup vfs");
 
   // spawn shell process for testing
   let shell_path = "shell/shell.iv";
@@ -135,6 +199,8 @@ pub fn main(&io: &IO) {
   connections.connect(Source::Stdout(pid_shell), Target::TerminalOutput(tty));
   connections.connect(Source::TerminalOutput(tty), Target::IO());
 
+  log("setup shell and tty");
+
   // setup kernel struct
   let context = KernelContext({
     processes,
@@ -145,18 +211,25 @@ pub fn main(&io: &IO) {
     vfs,
   });
 
+  log("starting scheduler");
+
   // start scheduler
   process::scheduler::run(&context);
 
-  let KernelContext(
-    { processes, io: kernel_io, terminals, connections: _, block_device_backends }
-  ) = context;
+  log("run complete");
 
+  let KernelContext(
+    { processes, io: kernel_io, terminals, connections: _, block_device_backends, vfs }
+  ) = context;
   let KernelIO({ io: io_, disks }) = kernel_io;
   io = io_;
 
+  log("save disk to host file");
+
   let disk0 = disks.remove(disk0).assume();
-  disk0.to_host_file(&io, "disk0.img");
+  disk0.to_host_file(&io, "disk0.img").assume();
+
+  log("final cleanup")
 
   // placeholder cleanup mostly to satisfy compiler
   while processes.try_drop() is Some(p) {
@@ -164,5 +237,8 @@ pub fn main(&io: &IO) {
   }
   while block_device_backends.try_drop() is Some(b) {
     block_device_backends = b;
+  }
+  while vfs.try_drop() is Some(v) {
+    vfs = v;
   }
 }

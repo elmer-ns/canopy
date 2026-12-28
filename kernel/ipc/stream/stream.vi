@@ -133,7 +133,11 @@ pub mod ReaderBackend {
     }
   }
 
-  pub fn .handle_requests[F*; fn F(ReadRequest) -> ReadResponse](&self: &ReaderBackend, f: F) {
+  pub fn .handle_requests[S*, F*; fn F(S, ReadRequest) -> ReadResponse](
+    &self: &ReaderBackend,
+    state: S,
+    f: F,
+  ) {
     while self.requests.recv() is Some(ReadRequest(n)) {
       if self.end {
         self.responses.send(ReadResponse::End());
@@ -143,7 +147,7 @@ pub mod ReaderBackend {
       let remaining = n - self.buffer.len();
 
       if remaining > 0 {
-        let response = f(ReadRequest(remaining));
+        let response = f(state, ReadRequest(remaining));
 
         match response {
           ReadResponse::Data(data) {
@@ -270,9 +274,13 @@ pub mod WriterBackend {
     (rem_req, rem_res)
   }
 
-  pub fn .handle_requests[F*; fn F(WriteRequest) -> WriteResponse](&self: &WriterBackend, f: F) {
+  pub fn .handle_requests[S*, F*; fn F(S, WriteRequest) -> WriteResponse](
+    &self: &WriterBackend,
+    state: S,
+    f: F,
+  ) {
     while self.requests.recv() is Some(request) {
-      let response = f(request);
+      let response = f(state, request);
       self.responses.send(response);
     }
   }
